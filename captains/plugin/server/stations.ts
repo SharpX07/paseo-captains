@@ -372,7 +372,7 @@ export class Stations {
       );
       if (!station) {
         throw new Error(
-          `No hay una estación ${wanted} en línea. En línea: ${all.map((item) => item.label).join(", ")}`,
+          `No hay una estación ${wanted} en línea. En línea: ${stations.map((item) => item.label).join(", ")}`,
         );
       }
       const refusal = stationFleetError(fleet, station);

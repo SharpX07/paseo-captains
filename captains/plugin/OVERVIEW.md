@@ -85,27 +85,32 @@ sesión de la máquina, para leer PRs, comentar la guía y mergear.
 ## Privacidad entre flotas
 
 Una flota es un harness completo en un host (por ejemplo el PC y la VM de la empresa). Entre
-flotas no se cruzan datos. Qué lo garantiza:
+flotas no se cruzan datos.
 
-- **Push.** Los push salen por el servicio de Expo. Con `notifications.hideBody` (activo por
-  defecto) el cuerpo de las preguntas de `ask_human` y del aviso de presupuesto es genérico; el
-  texto se lee en el Buzón y en Consumo del Puente.
-- **Estaciones.** Con `fleet.name`, lanzar un Marinero exige que la estación declare la misma
-  flota en su metadata (`captains.fleet`). Una estación sin flota o de otra se rechaza con un
-  error, y `estaciones` y la pestaña Sistema solo muestran las de la flota. Sin `fleet.name`
-  nada cambia. Una estación compartida vería las tareas de las dos flotas: no se comparte.
-- **Hosts.** `list_hosts` está desactivado para el Capitán y el Marinero. El Capitán pierde el
-  CLI `paseo` salvo `paseo host` y `paseo plugin` (administrar estaciones y recargar el plugin).
-  Límite conocido: un `serverId` en `create_agent`, `send_agent_prompt`, `get_agent_activity` o
-  `list_agents` se resuelve en el daemon, sin hook que lo vea; el perfil no filtra argumentos.
-  Sin `list_hosts` ni `paseo ls` el agente no descubre ids ajenos, pero no hay un bloqueo duro.
-  Los Marineros de estación se lanzan y escriben con `marinero_estacion*`, que sí comprueban la flota.
-- **Hosts ajenos.** La pestaña Sistema avisa de los hosts conectados que no son estación de la
-  flota: en amarillo si no son estación o no declaran flota, en rojo si declaran otra. En una
-  flota bien armada el daemon solo registra sus estaciones, así que el `serverId` no puede
-  apuntar a otra flota; el aviso hace visible cuando eso no se cumple.
-- **Bitácora.** Es un repo local. La pestaña Sistema avisa si tiene un remoto git, que sacaría
-  su historial de la máquina.
+**La frontera.** Es que el daemon de cada flota registre solo sus propias estaciones
+(`paseo host add`), y que ninguna estación se comparta. Lo que no está registrado en un daemon no
+se puede alcanzar desde él. La pestaña Sistema avisa de los hosts conectados que no son estación
+de la flota: amarillo si no son estación o no declaran flota, rojo si declaran otra. Sin
+`fleet.name`, los hosts que no son estación salen en amarillo igualmente.
+
+**Lo que ayuda, sin ser frontera.** El Capitán y el Marinero corren con Bash y
+`bypassPermissions`: quitarles herramientas y comandos evita usos accidentales, no a un agente que
+quiera saltárselo. Con eso en mente:
+
+- **Push.** Salen por el servicio de Expo. Con `notifications.hideBody` (activo por defecto) el
+  cuerpo de las preguntas de `ask_human` y del aviso de presupuesto es genérico; el texto se lee en
+  el Buzón y en Consumo. Sistema muestra si `hideBody` está activo.
+- **Estaciones.** Con `fleet.name`, lanzar un Marinero exige que la estación declare la misma flota
+  (`captains.fleet`); una sin flota o de otra se rechaza con un error. `estaciones`, el error de
+  nombre desconocido y Sistema solo nombran las de la flota. Sin `fleet.name` nada cambia.
+- **Herramientas.** `list_hosts` está desactivado para el Capitán y el Marinero, y ambos tienen
+  denegado el CLI (`paseo`, `npx paseo`, `npm run cli`). El Capitán ya no administra estaciones ni
+  recarga el plugin desde su shell: lo hace Miguel.
+- **Pendiente.** Un `serverId` en `create_agent`, `send_agent_prompt`, `get_agent_activity` o
+  `list_agents` se resuelve en el daemon, sin hook que lo vea. Cerrarlo necesita un hook en el
+  daemon (`packages/server`); es un ticket aparte.
+- **Bitácora.** Es un repo local. Sistema avisa si tiene un remoto git, que sacaría su historial de
+  la máquina.
 
 ## Créditos
 

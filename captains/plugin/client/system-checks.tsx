@@ -323,6 +323,26 @@ export function SystemChecks({
                 Sin estaciones conectadas: todos los Marineros corren en esta máquina.
               </Text>
             )}
+            {data.privacy ? (
+              <>
+                <KeyValue
+                  colors={colors}
+                  label="Flota"
+                  value={
+                    data.privacy.fleet ?? "sin nombre (no se comprueba la flota de las estaciones)"
+                  }
+                />
+                <KeyValue
+                  colors={colors}
+                  label="Push"
+                  value={
+                    data.privacy.hideBody
+                      ? "cuerpo genérico (hideBody activo)"
+                      : "con el texto de la pregunta (hideBody apagado)"
+                  }
+                />
+              </>
+            ) : null}
             {data.privacy?.foreignHosts.map((host) => (
               <View key={host.label} style={local.storage}>
                 <View

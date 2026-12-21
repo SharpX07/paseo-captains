@@ -32,47 +32,6 @@ export function serverIdAllowed(serverId: string | undefined, stationIds: readon
   return !serverId || stationIds.includes(serverId);
 }
 
-// The top-level `paseo` commands. The Capitán keeps `host` and `plugin` to administer stations;
-// every other command can address any connected host or agent, so the profile denies it.
-const CLI_COMMANDS = [
-  "ls",
-  "run",
-  "import",
-  "clone",
-  "attach",
-  "logs",
-  "stop",
-  "delete",
-  "send",
-  "inspect",
-  "wait",
-  "archive",
-  "agent",
-  "terminal",
-  "script",
-  "schedule",
-  "heartbeat",
-  "access",
-  "permit",
-  "hub",
-  "workspace",
-  "worktree",
-  "project",
-  "provider",
-  "auth",
-  "pair",
-  "daemon",
-  "restart",
-  "start",
-] as const;
-
-// `paseo --host <id> ...` reaches any host with any command, so the flag is denied too.
-export const CAPITAN_PASEO_CLI_DENIED = [
-  ...CLI_COMMANDS.map((name) => `Bash(paseo ${name}:*)`),
-  "Bash(paseo --host:*)",
-  "Bash(paseo -H:*)",
-];
-
 // A connected host that is not a station of this fleet. `danger` when it declares another fleet;
 // `warning` when it is not a station at all (for example a personal host on a work daemon).
 export interface ForeignHost {
