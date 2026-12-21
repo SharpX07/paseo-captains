@@ -24,7 +24,6 @@ import type { OpenScreen } from "./captains";
 import { CommandMenu } from "./command-menu";
 import { ChatControls } from "./chat-controls";
 import { type ChatRow, clockTime } from "./chat-model";
-import { OpenAttachmentProvider } from "./open-attachment";
 import { CaptainAvatar, headerStatus, type Look, lookFor } from "./character";
 import { usePublishGestures } from "./character-gestures";
 import type { Colors } from "./kit";
@@ -985,56 +984,50 @@ function CaptainChat({
   );
   if (compact && panelOpen) return <View style={styles.screen}>{panel}</View>;
   return (
-    <OpenAttachmentProvider
-      captainId={captain.id}
-      agentId={agentId}
-      openWorkspace={navigation?.openWorkspace}
-    >
-      <View style={styles.split}>
-        <View ref={keyboard.ref} style={keyboard.style} onLayout={keyboard.onLayout}>
-          <Header
-            styles={styles}
-            colors={colors}
-            captain={captain}
-            look={look}
-            waiting={chat.loaded ? waitingOn(chat.permissions) : look.waiting}
-            running={chat.running}
-            onDetail={onDetail}
-            onSettings={onSettings}
-            onRaw={onRaw}
-            working={working}
-            panelOpen={panelOpen}
-            onTogglePanel={togglePanel}
-          />
-          <Transcript
-            styles={styles}
-            colors={colors}
-            captain={captain}
-            look={look}
-            names={names}
-            onOpenAgent={onOpenAgent}
-            rows={chat.rows}
-            loaded={chat.loaded}
-            running={chat.running}
-            permissions={chat.permissions}
-            onRespond={chat.respond}
-          />
-          {chat.error ? <Text style={styles.error}>{chat.error}</Text> : null}
-          <Composer
-            styles={styles}
-            colors={colors}
-            name={shortName(captain.id)}
-            captainId={captain.id}
-            agentId={agentId}
-            running={chat.running}
-            permissionCount={chat.permissions.length}
-            tasks={chat.tasks}
-            onSend={chat.send}
-          />
-        </View>
-        {panelOpen ? <View style={styles.sidePane}>{panel}</View> : null}
+    <View style={styles.split}>
+      <View ref={keyboard.ref} style={keyboard.style} onLayout={keyboard.onLayout}>
+        <Header
+          styles={styles}
+          colors={colors}
+          captain={captain}
+          look={look}
+          waiting={chat.loaded ? waitingOn(chat.permissions) : look.waiting}
+          running={chat.running}
+          onDetail={onDetail}
+          onSettings={onSettings}
+          onRaw={onRaw}
+          working={working}
+          panelOpen={panelOpen}
+          onTogglePanel={togglePanel}
+        />
+        <Transcript
+          styles={styles}
+          colors={colors}
+          captain={captain}
+          look={look}
+          names={names}
+          onOpenAgent={onOpenAgent}
+          rows={chat.rows}
+          loaded={chat.loaded}
+          running={chat.running}
+          permissions={chat.permissions}
+          onRespond={chat.respond}
+        />
+        {chat.error ? <Text style={styles.error}>{chat.error}</Text> : null}
+        <Composer
+          styles={styles}
+          colors={colors}
+          name={shortName(captain.id)}
+          captainId={captain.id}
+          agentId={agentId}
+          running={chat.running}
+          permissionCount={chat.permissions.length}
+          tasks={chat.tasks}
+          onSend={chat.send}
+        />
       </View>
-    </OpenAttachmentProvider>
+      {panelOpen ? <View style={styles.sidePane}>{panel}</View> : null}
+    </View>
   );
 }
 

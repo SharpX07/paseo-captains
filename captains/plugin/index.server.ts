@@ -1,5 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { openAttachment, readAttachment, saveAttachment } from "./server/attachments";
+import { readAttachment, saveAttachment } from "./server/attachments";
 import { pruneBodega } from "./server/cleanup";
 import { readDraft, writeDraft } from "./server/drafts";
 import { searchFiles } from "./server/files";
@@ -18,7 +18,6 @@ import {
   retireCaptainRpc,
   searchFilesRpc,
   updateCaptainAvatarRpc,
-  openAttachmentRpc,
   readAttachmentRpc,
   readDraftRpc,
   uploadAttachmentRpc,
@@ -90,25 +89,12 @@ export default function contribute(server: PluginServerContext) {
     await crew.retireCaptain(context.paseo, input.id);
     return { ok: true };
   });
-  server.handle(uploadAttachmentRpc, async (frame) => {
-    const started = await current;
-    return saveAttachment(
-      started.layout.root,
-      (id) => started.state?.captain(id)?.repo ?? null,
-      frame,
-    );
-  });
-  server.handle(readAttachmentRpc, async (input) => {
-    const started = await current;
-    const repos = started.state?.captains().map((captain) => captain.repo) ?? [];
-    return readAttachment(started.layout.root, input.path, repos);
-  });
-  server.handle(openAttachmentRpc, async (input) => {
-    const started = await current;
-    const repo = started.state?.captain(input.captainId)?.repo;
-    if (!repo) throw new Error("Ese Capitán no tiene repo.");
-    return openAttachment(started.layout.root, repo, input.captainId, input.path);
-  });
+  server.handle(uploadAttachmentRpc, async (frame) =>
+    saveAttachment((await current).layout.root, frame),
+  );
+  server.handle(readAttachmentRpc, async (input) =>
+    readAttachment((await current).layout.root, input.path),
+  );
   server.handle(readDraftRpc, async (input) => ({
     text: await readDraft((await current).layout.root, input.captainId),
   }));
