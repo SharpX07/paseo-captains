@@ -99,11 +99,13 @@ captains/fleet/install.sh <ssh-host> <nombre> [--root RUTA] [--port PUERTO] [--i
   del host, o loopback si el host SSH es `localhost`. La contraseña (modo 600) se crea en
   `$CAPTAINS_STATE/fleet/<nombre>/password` (por defecto `~/harness`) y viaja por stdin.
 - **Plugin:** `git:SharpX07/paseo-captains:captains/plugin` fijado a `--plugin-ref` (por defecto el
-  commit de este checkout, que debe estar en GitHub). `paseo-plugin.json` debe declarar
-  `"build": [["npm", "ci"]]`, o el daemon no puede compilar el cliente del plugin.
+  commit de este checkout, que debe estar en GitHub). El `build` de `paseo-plugin.json`
+  (`npm ci`) corre en el host al instalar. `PLUGIN_SOURCE` cambia la fuente (forks, pruebas).
   Los ajustes iniciales (raíz, presupuesto, despertar y roles) se escriben en
   `$PASEO_HOME/plugin-settings/captains.json`; si ya existía se conserva, salvo la raíz cuando se
   pasa `--root` (por defecto `~/harness-<nombre>`).
+- **Variables:** `PASEO_VERSION` fija la versión del CLI (si no, la lee de `paseo --version`) y
+  `SSH_OPTS` añade opciones a cada llamada ssh.
 - **Al terminar** imprime cómo agregar el host en la app, sin la contraseña.
 - **Desinstalar:** `captains/fleet/uninstall.sh <ssh-host> <nombre> [--purge-root]` borra el servicio y
   el `PASEO_HOME`; la raíz queda salvo con `--purge-root`.
