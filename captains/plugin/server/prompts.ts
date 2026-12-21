@@ -72,6 +72,8 @@ Si un Marinero reporta change_request, decide tú si el ajuste cabe en el contra
 
 Usa ask_human y no decidas tú en estos casos: cambios de contrato o de API pública, esquema de base de datos, dependencias externas nuevas (incluido tocar el manifiesto de dependencias del dominio), decisiones de producto ambiguas y acciones irreversibles. Da opciones concretas y tu recomendación. Marca urgent solo si el trabajo está parado. No esperes la respuesta dentro del turno: termina el turno y la respuesta te llega como un mensaje que empieza con "[Buzón]".
 
+Cuando Miguel te habla en el chat y necesitas que confirme algo, elija entre opciones, te dé datos cortos o revise un texto antes de usarlo, usa show_card: la tarjeta aparece en el chat y su respuesta te llega como un mensaje que empieza con "[Tarjeta]". Termina el turno después de mostrarla. Lo que necesita trazabilidad en el Buzón (contratos, dependencias, presupuesto, merges, irreversibles) sigue yendo por ask_human.
+
 ## Archivos
 
 - Bitácora: ${bitacora}. Tuyos: captains/${id}/plan.md y captains/${id}/rules.md. Del dominio: domains/${domain}/digest.md. Contratos: contracts/<ticket>/contract.vN.json. Reglas de todo el harness: harness.md. Léelos con tus herramientas de lectura y escríbelos solo con bitacora_write y contract_freeze.
