@@ -67,9 +67,9 @@ command -v git >/dev/null || die "falta git en la máquina"
 UNIT=captains-fleet-$NAME; HOME_DIR=$HOME/.paseo-fleet-$NAME
 # The daemon reads settings from plugin-settings/<pluginId>/<settingsId>.json. Early versions of
 # this script wrote the flat plugin-settings/captains.json, which the daemon ignores: move it.
-SETTINGS_DIR=$HOME_DIR/plugin-settings/captains
+SETTINGS_DIR=$HOME_DIR/plugin-settings/captains; SETTINGS_CHANGED=""
 if [ -f "$HOME_DIR/plugin-settings/captains.json" ] && [ ! -e "$SETTINGS_DIR/captains.json" ]; then
-  mkdir -p "$SETTINGS_DIR"; mv "$HOME_DIR/plugin-settings/captains.json" "$SETTINGS_DIR/captains.json"
+  mkdir -p "$SETTINGS_DIR"; mv "$HOME_DIR/plugin-settings/captains.json" "$SETTINGS_DIR/captains.json"; SETTINGS_CHANGED=1
 fi
 # Without --root, keep the root of a previous install (settings first, then the daemon env).
 if [ -z "$ROOT" ]; then
@@ -107,7 +107,7 @@ LOG=$HOME_DIR/daemon.log; LOG_FROM=$(stat -c %s "$LOG" 2>/dev/null || echo 0)  #
 systemctl --user is-active -q "$UNIT" </dev/null && WAS_ACTIVE=1 || WAS_ACTIVE=""
 mkdir -p "$SETTINGS_DIR" "$ROOT" "$HOME/.config/systemd/user"; chmod 700 "$HOME_DIR"
 # Plugins stay off until pluginsEnabled is set; merge, never replace, the daemon's config.
-CFG=$HOME_DIR/config.json HOME_DIR=$HOME_DIR SETTINGS_DIR=$SETTINGS_DIR ROOT=$ROOT ROOT_SET=${ROOT_SET:-} NAME=$NAME node -e '
+SETTINGS_OUT=$(CFG=$HOME_DIR/config.json HOME_DIR=$HOME_DIR SETTINGS_DIR=$SETTINGS_DIR ROOT=$ROOT ROOT_SET=${ROOT_SET:-} NAME=$NAME node -e '
 const fs = require("fs");
 // A file that exists but does not parse is never replaced: stop and let a person look.
 const read = (f) => {
@@ -133,10 +133,13 @@ const initial = {
     inspector: { provider: "claude", model: "claude-opus-5-5" },
   },
 };
-const values = { ...initial, ...old };
+const values = { ...initial, ...old, fleet: { ...initial.fleet, ...old.fleet } };
 if (process.env.ROOT_SET) values.root = process.env.ROOT;
-write(file, { version: 1, values });
-'
+const next = { version: 1, values };
+const prev = read(file);
+if (JSON.stringify(prev) !== JSON.stringify(next)) { write(file, next); console.log("changed"); }
+')
+[ "$SETTINGS_OUT" != changed ] || SETTINGS_CHANGED=1
 
 # systemd starts with a bare PATH: give the daemon the dirs where claude, gh, git and node live.
 TOOLS_PATH=$(for t in claude gh git node; do dirname "$(command -v "$t")"; done | awk '!seen[$0]++' | paste -sd:):/usr/local/bin:/usr/bin:/bin
@@ -178,6 +181,13 @@ else
   echo "actualizando el plugin a $PLUGIN_REF (instalado: ${REVISION:-desconocido})"
   plugins update captains --ref "$PLUGIN_REF" --yes ||
     die "no pude actualizar el plugin a $PLUGIN_REF: sigue instalado ${REVISION:-el anterior}. Revisa el ref o usa plugin update a mano"
+  CHANGED=1
+fi
+# Settings are read when the plugin starts: if this run changed them under a daemon that keeps
+# running, reload the plugin so they apply.
+if [ -n "$SETTINGS_CHANGED" ] && [ -z "$CHANGED" ] && [ -n "$WAS_ACTIVE" ]; then
+  echo "los ajustes cambiaron: recargando el plugin"
+  plugins reload captains || die "no pude recargar el plugin captains"
   CHANGED=1
 fi
 # A line already in the log proves nothing: wait for the plugin to be running, and, when this run

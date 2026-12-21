@@ -102,10 +102,12 @@ captains/fleet/install.sh <ssh-host> <nombre> [--root RUTA] [--port PUERTO] [--i
   commit de este checkout, que debe estar en GitHub). El `build` de `paseo-plugin.json`
   (`npm ci`) corre en el host al instalar. `PLUGIN_SOURCE` cambia la fuente (forks, pruebas).
   Los ajustes iniciales (raíz, presupuesto, despertar y roles) se escriben en
-  `$PASEO_HOME/plugin-settings/captains/captains.json` (el daemon lee `<pluginId>/<settingsId>.json`; un `captains.json` plano de versiones anteriores se mueve ahí); si ya existía se conserva, salvo la raíz cuando se
+  `$PASEO_HOME/plugin-settings/captains/captains.json` (el daemon lee `<pluginId>/<settingsId>.json`; un `captains.json` plano de versiones anteriores se mueve ahí); si ya existía se conserva (se completa `fleet.name` si falta), salvo la raíz cuando se
   pasa `--root`. Sin `--root`, una repetición conserva la raíz ya instalada (la de `captains.json`,
   si no la de `daemon.env`); en la primera instalación es `~/harness-<nombre>`. Si `config.json` o
   `captains.json` existen pero no son JSON válido, el instalador se detiene sin tocarlos.
+  Si una repetición cambia o mueve los ajustes y el daemon sigue corriendo sin reiniciarse, el
+  instalador recarga el plugin (`plugin reload captains`) y espera a que quede running.
 - **Flota:** los ajustes iniciales fijan `fleet.name=<nombre>`, así que (ver «Privacidad entre
   flotas») las estaciones de esa flota tienen que declarar `captains.fleet=<nombre>`. Con
   `pc-host.sh` se pasa con `FLEET=<nombre> captains/estacion/pc-host.sh ...`.
