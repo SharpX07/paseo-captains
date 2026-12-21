@@ -15,7 +15,6 @@ export interface QuestionItem {
   allowOther: boolean;
   allowEmpty: boolean;
   placeholder?: string;
-  dismissLabel?: string;
 }
 
 export type Selections = Record<number, ReadonlySet<number>>;
@@ -54,7 +53,6 @@ function parseQuestion(raw: unknown): QuestionItem | null {
     allowOther: raw.allowOther === true || raw.isOther === true,
     allowEmpty: raw.allowEmpty === true,
     placeholder: text(raw, "placeholder"),
-    dismissLabel: text(raw, "dismissLabel"),
   };
 }
 
@@ -123,13 +121,4 @@ export function buildAnswers(
     answers[question.question] = answer;
   });
   return answers;
-}
-
-// A form of optional free-text questions has nothing to refuse: dismissing it submits it empty.
-export function dismissSubmits(questions: readonly QuestionItem[]): boolean {
-  return questions.every((question) => question.allowEmpty && question.options.length === 0);
-}
-
-export function dismissLabel(questions: readonly QuestionItem[], fallback: string): string {
-  return questions.find((question) => question.dismissLabel)?.dismissLabel ?? fallback;
 }

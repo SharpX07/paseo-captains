@@ -6,8 +6,6 @@ import type { ChatPermission, PermissionResponse } from "./permission-types";
 import {
   allAnswered,
   buildAnswers,
-  dismissLabel,
-  dismissSubmits,
   isAnswered,
   type OtherTexts,
   parseQuestions,
@@ -67,32 +65,6 @@ function OptionRow({ styles, option, index, selected, multiple, disabled, onTogg
         <Text style={styles.optionLabel}>{option.label}</Text>
         {option.description ? <Text style={styles.optionHint}>{option.description}</Text> : null}
       </View>
-    </Pressable>
-  );
-}
-
-interface ChipProps {
-  styles: Styles;
-  question: QuestionItem;
-  index: number;
-  active: boolean;
-  answered: boolean;
-  onSelect: (index: number) => void;
-}
-
-function Chip({ styles, question, index, active, answered, onSelect }: ChipProps) {
-  const select = useCallback(() => onSelect(index), [onSelect, index]);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={question.header}
-      onPress={select}
-      style={active ? styles.chipActive : styles.chip}
-    >
-      <Text style={answered ? styles.chipTextDone : styles.chipText} numberOfLines={1}>
-        {answered ? "✓ " : ""}
-        {question.header}
-      </Text>
     </Pressable>
   );
 }
@@ -159,31 +131,20 @@ function QuestionForm({ colors, permission, questions, onRespond }: FormProps) {
     if (last) send(answers());
     else setActive(index + 1);
   }, [ready, sending, last, send, answers, index]);
+  const back = useCallback(() => setActive(index - 1), [index]);
   const dismiss = useCallback(() => {
     if (sending) return;
-    send(
-      dismissSubmits(questions) ? answers() : { behavior: "deny", message: "Dismissed by user" },
-    );
-  }, [sending, send, questions, answers]);
+    send({ behavior: "deny", message: "Dismissed by user" });
+  }, [sending, send]);
 
   const showText = takesText(question);
   const blocked = sending || !ready;
   return (
     <View style={styles.card}>
       {questions.length > 1 ? (
-        <View style={styles.chips}>
-          {questions.map((item, at) => (
-            <Chip
-              key={`${item.header}:${item.question}`}
-              styles={styles}
-              question={item}
-              index={at}
-              active={at === index}
-              answered={isAnswered(item, at, selections, others)}
-              onSelect={setActive}
-            />
-          ))}
-        </View>
+        <Text style={styles.step}>
+          {`Pregunta ${index + 1} de ${questions.length} · ${question.header}`}
+        </Text>
       ) : null}
       <Markdown>{question.question}</Markdown>
       {question.options.map((option, at) => (
@@ -220,8 +181,13 @@ function QuestionForm({ colors, permission, questions, onRespond }: FormProps) {
           onPress={dismiss}
           style={styles.dismiss}
         >
-          <Text style={styles.dismissText}>{dismissLabel(questions, "Descartar")}</Text>
+          <Text style={styles.dismissText}>Descartar</Text>
         </Pressable>
+        {index > 0 ? (
+          <Pressable accessibilityRole="button" onPress={back} style={styles.dismiss}>
+            <Text style={styles.dismissText}>Atrás</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           disabled={blocked}
@@ -275,7 +241,6 @@ function buildStyles(c: Colors) {
     borderWidth: 1,
     borderColor: c.border,
   } as const;
-  const chip = { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1 };
   const button = { paddingVertical: 7, paddingHorizontal: 14, borderRadius: 16 };
   return StyleSheet.create({
     card: {
@@ -289,11 +254,7 @@ function buildStyles(c: Colors) {
       backgroundColor: c.surface1,
       maxWidth: 520,
     },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-    chip: { ...chip, borderColor: c.border },
-    chipActive: { ...chip, borderColor: c.accent, backgroundColor: c.surface2 },
-    chipText: { color: c.foregroundMuted, fontSize: 12 },
-    chipTextDone: { color: c.foreground, fontSize: 12 },
+    step: { color: c.foregroundMuted, fontSize: 12 },
     option,
     optionSelected: { ...option, borderColor: c.accent, backgroundColor: c.surface2 },
     checkbox: { ...mark, borderRadius: 4 },
