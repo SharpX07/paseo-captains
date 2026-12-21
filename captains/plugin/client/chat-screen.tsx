@@ -29,6 +29,8 @@ import {
   useMarkRead,
   useOverview,
 } from "./overview";
+import type { PermissionResponse } from "./permission-types";
+import { QuestionCard } from "./question-card";
 import { composerHint, resolveSendBehavior, type SendBehavior, sendLabel } from "./send-behavior";
 import { useAttachments } from "./use-attachments";
 import { type ChatPermission, type SentImage, useChat } from "./use-chat";
@@ -747,6 +749,9 @@ function Composer({
   );
 }
 
+const ALLOW: PermissionResponse = { behavior: "allow" };
+const DENY: PermissionResponse = { behavior: "deny" };
+
 function PermissionCard({
   styles,
   permission,
@@ -754,10 +759,18 @@ function PermissionCard({
 }: {
   styles: Styles;
   permission: ChatPermission;
-  onRespond: (id: string, allow: boolean) => void;
+  onRespond: (id: string, response: PermissionResponse) => Promise<void>;
 }) {
-  const allow = useCallback(() => onRespond(permission.id, true), [onRespond, permission.id]);
-  const deny = useCallback(() => onRespond(permission.id, false), [onRespond, permission.id]);
+  const toast = useToast();
+  const answer = useCallback(
+    (response: PermissionResponse) =>
+      onRespond(permission.id, response).catch((error: unknown) =>
+        toast.show(errorText(error), { variant: "error" }),
+      ),
+    [onRespond, permission.id, toast],
+  );
+  const allow = useCallback(() => void answer(ALLOW), [answer]);
+  const deny = useCallback(() => void answer(DENY), [answer]);
   return (
     <View style={styles.permission}>
       <Text style={styles.permissionTitle}>
@@ -805,7 +818,7 @@ function Transcript({
   loaded: boolean;
   running: boolean;
   permissions: readonly ChatPermission[];
-  onRespond: (id: string, allow: boolean) => void;
+  onRespond: (id: string, response: PermissionResponse) => Promise<void>;
 }) {
   const scroll = useRef<ScrollView>(null);
   const pinned = useRef(true);
@@ -847,14 +860,23 @@ function Transcript({
           onOpenAgent={onOpenAgent}
         />
       ))}
-      {permissions.map((permission) => (
-        <PermissionCard
-          key={permission.id}
-          styles={styles}
-          permission={permission}
-          onRespond={onRespond}
-        />
-      ))}
+      {permissions.map((permission) =>
+        permission.kind === "question" ? (
+          <QuestionCard
+            key={permission.id}
+            colors={colors}
+            permission={permission}
+            onRespond={onRespond}
+          />
+        ) : (
+          <PermissionCard
+            key={permission.id}
+            styles={styles}
+            permission={permission}
+            onRespond={onRespond}
+          />
+        ),
+      )}
       {typing && permissions.length === 0 ? (
         <View style={styles.typing}>
           <CaptainAvatar shape={look.shape} color={look.color} state="typing" size={AVATAR} />
@@ -912,16 +934,6 @@ function CaptainChat({
   const onSettings = useCallback(
     () => openScreen({ screenId: "captain", params: { id: captain.id, tab: "ajustes" } }),
     [openScreen, captain.id],
-  );
-  const toast = useToast();
-  const { respond: respondTo } = chat;
-  const respond = useCallback(
-    (id: string, allow: boolean) => {
-      respondTo(id, allow).catch((error: unknown) =>
-        toast.show(errorText(error), { variant: "error" }),
-      );
-    },
-    [respondTo, toast],
   );
   const onRaw = useMemo(
     () => (navigation && agentId ? () => navigation.openAgent({ agentId }) : null),
@@ -989,7 +1001,7 @@ function CaptainChat({
           loaded={chat.loaded}
           running={chat.running}
           permissions={chat.permissions}
-          onRespond={respond}
+          onRespond={chat.respond}
         />
         {chat.error ? <Text style={styles.error}>{chat.error}</Text> : null}
         <Composer
