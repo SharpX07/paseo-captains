@@ -19,7 +19,7 @@ import { CaptainPanel } from "./captain-panel";
 import type { OpenScreen } from "./captains";
 import { ChatControls } from "./chat-controls";
 import { type ChatRow, clockTime } from "./chat-model";
-import { CaptainAvatar, type Look, lookFor, MOOD_LABELS } from "./character";
+import { CaptainAvatar, type Look, lookFor, lookLabel } from "./character";
 import type { Colors } from "./kit";
 import {
   type CaptainOverview,
@@ -31,6 +31,7 @@ import {
 } from "./overview";
 import { composerHint, resolveSendBehavior, type SendBehavior, sendLabel } from "./send-behavior";
 import { useAttachments } from "./use-attachments";
+import { useDraft } from "./use-draft";
 import { type ChatPermission, type SentImage, useChat } from "./use-chat";
 import { canAttachFiles, listenForFiles } from "./web";
 
@@ -559,6 +560,11 @@ function Header({
   const crewNote =
     working > 0 ? ` · ${working} ${working === 1 ? "Marinero" : "Marineros"} trabajando` : "";
   const state = running && look.state === "idle" ? "working" : look.state;
+  // A request waiting on Miguel keeps the agent "running"; the chat says what it waits for.
+  const live = running || look.waiting !== null;
+  let status = `${lookLabel(look)}${crewNote || ` · dominio ${captain.domain}`}`;
+  if (look.waiting) status = `${lookLabel(look)}${crewNote}`;
+  else if (running) status = `Trabajando…${crewNote}`;
   return (
     <View style={styles.header}>
       <CaptainAvatar shape={look.shape} color={look.color} state={state} size={40} />
@@ -566,10 +572,8 @@ function Header({
         <Text style={styles.name} numberOfLines={1}>
           {shortName(captain.id)}
         </Text>
-        <Text style={running ? styles.statusLive : styles.status} numberOfLines={1}>
-          {running
-            ? `Trabajando…${crewNote}`
-            : `${MOOD_LABELS[state]}${crewNote || ` · dominio ${captain.domain}`}`}
+        <Text style={live ? styles.statusLive : styles.status} numberOfLines={1}>
+          {status}
         </Text>
       </View>
       {onRaw ? (
@@ -638,7 +642,7 @@ function Composer({
   onSend: (text: string, behavior: SendBehavior, images?: SentImage[]) => Promise<void>;
 }) {
   const toast = useToast();
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useDraft(captainId);
   const showError = useCallback(
     (message: string) => toast.show(message, { variant: "error" }),
     [toast],
@@ -663,7 +667,7 @@ function Composer({
           toast.show(errorText(error), { variant: "error" });
         });
     },
-    [draft, busy, running, onSend, imagesIn, release, toast],
+    [draft, busy, running, onSend, imagesIn, release, toast, setDraft],
   );
   const send = useCallback(() => submit(false), [submit]);
   const queue = useCallback(() => submit(true), [submit]);
