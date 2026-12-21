@@ -53,7 +53,10 @@ decide desde el Buzón y es el único que ordena un merge.
   aprobación del Inspector, no lo despierta: queda como nota y entra con el próximo mensaje del
   harness o en el próximo turno que empiece por otra causa. En un turno sin herramientas, esa nota
   cuesta una llamada más al final del turno.
-- **Contratos.** La v1 se congela libre; cada versión nueva pasa por el Buzón con el diff exacto.
+- **Contratos.** El Capitán congela la v1 con `contract_freeze` y cada versión nueva con
+  `contract_amend`, sin pasar por el Buzón. Cada versión deja una entrada en
+  `contracts/<ticket>/CHANGELOG.md` con fecha, motivo y diff, y el harness avisa a los Marineros
+  del ticket que están trabajando. El Inspector revisa contra la última versión congelada.
 - **Verificación.** `pr_abierto` manda los PRs a reglas fijas (CI, tamaño, orden de la pila,
   alcance del contrato, manifiestos de dependencias) y luego al Inspector, con el perfil
   `captains-inspector`, de solo lectura. Si aprueba, publica la guía del PR en cada PR y abre la

@@ -1,51 +1,218 @@
+// Run with: node --experimental-transform-types --import ./tests/resolve-ts.mjs --test server/crew.test.ts
+// (from captains/plugin). The hook resolves the extensionless imports crew.ts shares with the bundler.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, test } from "node:test";
-import { captainsSettings } from "../shared/settings";
-import { Crew, type PaseoApi, withNotes } from "./crew";
-import { layoutFor } from "./harness";
-import { diffFingerprint, type Verdict } from "./inspector";
-import { type Captain, State } from "./state";
+import { afterEach, beforeEach, test } from "node:test";
+// @ts-expect-error TS5097: node runs this file directly and needs the extension.
+import { latestContract } from "./contracts.ts";
+// @ts-expect-error TS5097: node runs this file directly and needs the extension.
+import { captainsSettings } from "../shared/settings.ts";
+// @ts-expect-error TS5097: node runs this file directly and needs the extension.
+import { Crew, type PaseoApi, withNotes } from "./crew.ts";
+// @ts-expect-error TS5097: node runs this file directly and needs the extension.
+import { type Started, start } from "./harness.ts";
+// @ts-expect-error TS5097: node runs this file directly and needs the extension.
+import { diffFingerprint, type Verdict } from "./inspector.ts";
+import type { Captain, State } from "./state.ts";
 
-const dirs: string[] = [];
-after(() => {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
-});
+const V1 = {
+  scope: { allow: ["src/**"], deny: [] },
+  interfaces: ["pay(order)"],
+  acceptance: ["Cobra"],
+  tests: [],
+};
+const V2 = { ...V1, interfaces: ["pay(order, currency)"] };
 
 interface Sent {
   agentId: string;
   text: string;
-  behavior: string | undefined;
+  behavior: unknown;
 }
 
-// A harness on a temporary root, with a Paseo whose agents only record what they are sent.
-function harness(options: { failSend?: boolean } = {}) {
-  const root = mkdtempSync(path.join(tmpdir(), "captains-crew-"));
-  dirs.push(root);
-  const layout = layoutFor(root);
-  const state = new State(layout.stateFile);
-  const crew = new Crew({
-    started: async () => ({ layout, state, errors: {} }),
-    settings: async () => captainsSettings.schema.parse({ root }),
-    notifications: { send: async () => ({}) } as never,
+let root = "";
+let started: Started;
+let state: State;
+let crew: Crew;
+let local: Sent[];
+let station: { agentId: string; text: string }[];
+
+// Only the slice of the Paseo API that amendContract touches: writing to a local agent.
+function fakePaseo(failFor: string[] = []): PaseoApi {
+  return {
+    agents: {
+      ref: (agentId: string) => ({
+        send: async (text: string, options: { activeTurnBehavior: unknown }) => {
+          if (failFor.includes(agentId)) throw new Error("agent gone");
+          local.push({ agentId, text, behavior: options.activeTurnBehavior });
+        },
+      }),
+    },
+  } as unknown as PaseoApi;
+}
+
+function marinero(agentId: string, options: { serverId?: string; ticketId?: string } = {}) {
+  state.insertMarinero({
+    agentId,
+    captainId: "capitan-pagos",
+    ticketId: options.ticketId ?? "T-1",
+    title: null,
+    bodegaDir: path.join(root, "artifacts", agentId),
+    serverId: options.serverId ?? null,
+  });
+}
+
+beforeEach(async () => {
+  root = mkdtempSync(path.join(tmpdir(), "captains-crew-"));
+  started = await start(root);
+  state = started.state!;
+  crew = new Crew({
+    started: async () => started,
+    settings: async () => {
+      throw new Error("amendContract must not read settings");
+    },
+    notifications: { send: async () => undefined } as never,
+  });
+  local = [];
+  station = [];
+  // The estación path is Stations.send; here it only records what the Capitán's Marinero gets.
+  crew.stations.send = async (
+    _paseo: PaseoApi,
+    _captain: unknown,
+    agentId: string,
+    text: string,
+  ) => {
+    station.push({ agentId, text });
+  };
+  state.insertCaptain({ id: "capitan-pagos", domain: "pagos", repo: root });
+  state.insertCaptain({ id: "capitan-otro", domain: "otro", repo: root });
+  state.insertTicket({
+    id: "T-1",
+    kind: "ticket",
+    source: "manual",
+    title: "Cobros",
+    body: "",
+    captainId: "capitan-pagos",
+    idempotencyKey: null,
+  });
+});
+afterEach(() => {
+  state.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+const captain = () => state.captain("capitan-pagos")!;
+const amend = (paseo = fakePaseo()) =>
+  crew.amendContract(paseo, {
+    captain: captain(),
+    ticketId: "T-1",
+    body: V2,
+    reason: "Hace falta la moneda",
+  });
+
+test("amendContract freezes v2, writes the CHANGELOG and commits both", async () => {
+  await crew.freezeContract({ captain: captain(), ticketId: "T-1", body: V1 });
+  const result = await amend();
+  assert.equal(result.version, 2);
+  assert.equal(result.relative, "contracts/T-1/contract.v2.json");
+
+  const bitacora = started.layout.bitacora;
+  assert.deepEqual((await latestContract(bitacora, "T-1"))?.interfaces, V2.interfaces);
+  const changelog = readFileSync(path.join(bitacora, "contracts/T-1/CHANGELOG.md"), "utf8");
+  assert.match(changelog, /## v1 · /);
+  assert.match(
+    changelog,
+    /## v2 · \d{4}-\d{2}-\d{2}\n\nCapitán: capitan-pagos\. Motivo: Hace falta la moneda/,
+  );
+  assert.match(changelog, /\+ interfaz: pay\(order, currency\)/);
+  const log = execFileSync("git", ["log", "-1", "--format=%s", "--name-only"], {
+    cwd: bitacora,
+    encoding: "utf8",
+  });
+  assert.match(log, /capitan-pagos: enmienda contracts\/T-1\/contract\.v2\.json/);
+  assert.match(log, /contracts\/T-1\/CHANGELOG\.md/);
+});
+
+test("amendContract tells only the working Marineros and lists the idle ones", async () => {
+  await crew.freezeContract({ captain: captain(), ticketId: "T-1", body: V1 });
+  marinero("m-local");
+  marinero("m-estacion", { serverId: "srv-vm1" });
+  marinero("m-hecho");
+  state.updateMarinero("m-hecho", { status: "hecho" });
+  marinero("m-archivado");
+  state.archiveMarinero("m-archivado", new Date().toISOString());
+  marinero("m-otro-ticket", { ticketId: "T-2" });
+
+  const result = await amend();
+
+  assert.deepEqual(result.notified, ["m-local", "m-estacion"]);
+  assert.deepEqual(result.idle, ["m-hecho"]);
+  assert.deepEqual(result.failed, []);
+  assert.deepEqual(
+    local.map((item) => [item.agentId, item.behavior]),
+    [["m-local", "queue"]],
+  );
+  assert.deepEqual(
+    station.map((item) => item.agentId),
+    ["m-estacion"],
+  );
+  for (const text of [local[0].text, station[0].text]) {
+    assert.match(text, /^\[Contrato\] .*v2 de T-1.*Motivo: Hace falta la moneda/);
+    assert.match(text, /\+ interfaces: pay\(order, currency\)/);
+  }
+});
+
+test("a Marinero that cannot be reached is listed as failed and the version stays frozen", async () => {
+  await crew.freezeContract({ captain: captain(), ticketId: "T-1", body: V1 });
+  marinero("m-caido");
+  const result = await amend(fakePaseo(["m-caido"]));
+  assert.deepEqual(result.notified, []);
+  assert.deepEqual(result.failed, ["m-caido"]);
+  assert.equal((await latestContract(started.layout.bitacora, "T-1"))?.version, 2);
+});
+
+test("an amendment without v1 freezes nothing and tells no one", async () => {
+  marinero("m-local");
+  await assert.rejects(amend(), /no tiene contrato: congela la v1/);
+  assert.equal(await latestContract(started.layout.bitacora, "T-1"), null);
+  assert.deepEqual(local, []);
+});
+
+// Notes and approvals. Each test gets its own harness with real settings, because the Inspector's
+// verdict reads them; the file's beforeEach harness refuses settings on purpose.
+
+const notesRoots: string[] = [];
+afterEach(() => {
+  for (const dir of notesRoots.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+async function notesHarness(options: { failSend?: boolean } = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), "captains-notes-"));
+  notesRoots.push(dir);
+  const ready = await start(dir);
+  const db = ready.state!;
+  const notesCrew = new Crew({
+    started: async () => ready,
+    settings: async () => captainsSettings.schema.parse({ root: dir }),
+    notifications: { send: async () => undefined } as never,
   });
   const sent: Sent[] = [];
   const paseo = {
     agents: {
       ref: (agentId: string) => ({
-        send: async (text: string, opts?: { activeTurnBehavior?: string }) => {
+        send: async (text: string, opts?: { activeTurnBehavior?: unknown }) => {
           if (options.failSend) throw new Error("daemon down");
           sent.push({ agentId, text, behavior: opts?.activeTurnBehavior });
         },
       }),
     },
   } as unknown as PaseoApi;
-  state.insertCaptain({ id: "c1", domain: "web", repo: root });
-  state.setCaptainAgent("c1", "agent-c1");
-  const captain = state.captain("c1") as Captain;
-  return { crew, state, paseo, sent, captain };
+  db.insertCaptain({ id: "c1", domain: "web", repo: dir });
+  db.setCaptainAgent("c1", "agent-c1");
+  const capitan = db.captain("c1") as Captain;
+  return { crew: notesCrew, state: db, paseo, sent, capitan };
 }
 
 function verdict(veredicto: "aprobado" | "rechazado"): Verdict {
@@ -63,10 +230,9 @@ function verdict(veredicto: "aprobado" | "rechazado"): Verdict {
   } as Verdict;
 }
 
-async function inspect(veredicto: "aprobado" | "rechazado") {
-  const h = harness();
-  const ticket = h.state.insertTicket({
-    id: "T-1",
+function notesTicket(db: State, id: string) {
+  return db.insertTicket({
+    id,
     kind: "ticket",
     source: "test",
     title: "Ticket",
@@ -74,9 +240,14 @@ async function inspect(veredicto: "aprobado" | "rechazado") {
     captainId: "c1",
     idempotencyKey: null,
   });
+}
+
+async function inspect(veredicto: "aprobado" | "rechazado") {
+  const h = await notesHarness();
+  const ticket = notesTicket(h.state, "T-9");
   const inspection = h.state.insertInspection(ticket.id);
   // finish is the step that turns a verdict into what the Capitán and Miguel hear.
-  await h.crew.inspector["finish"](h.paseo, inspection, ticket, h.captain, [], verdict(veredicto));
+  await h.crew.inspector["finish"](h.paseo, inspection, ticket, h.capitan, [], verdict(veredicto));
   return h;
 }
 
@@ -99,16 +270,16 @@ test("withNotes puts pending notes before the message, oldest first", () => {
 });
 
 test("note does not write to the Capitán; the next tell carries it once", async () => {
-  const { crew, paseo, sent, captain } = harness();
-  await crew.note(captain, "[Inspector] Aprobado T-1");
-  assert.deepEqual(sent, []);
+  const h = await notesHarness();
+  await h.crew.note(h.capitan, "[Inspector] Aprobado T-9");
+  assert.deepEqual(h.sent, []);
 
-  await crew.tell(paseo, captain, "[Buzón] algo");
-  await crew.tell(paseo, captain, "[Buzón] otra cosa");
-  assert.deepEqual(sent, [
+  await h.crew.tell(h.paseo, h.capitan, "[Buzón] algo");
+  await h.crew.tell(h.paseo, h.capitan, "[Buzón] otra cosa");
+  assert.deepEqual(h.sent, [
     {
       agentId: "agent-c1",
-      text: "[Harness] Notas desde tu último turno:\n[Inspector] Aprobado T-1\n\n[Buzón] algo",
+      text: "[Harness] Notas desde tu último turno:\n[Inspector] Aprobado T-9\n\n[Buzón] algo",
       behavior: "queue",
     },
     { agentId: "agent-c1", text: "[Buzón] otra cosa", behavior: "queue" },
@@ -116,47 +287,47 @@ test("note does not write to the Capitán; the next tell carries it once", async
 });
 
 test("deliverNotes steers pending notes into the running turn, and does nothing without notes", async () => {
-  const { crew, paseo, sent, captain } = harness();
-  await crew.deliverNotes(paseo, captain);
-  assert.deepEqual(sent, []);
+  const h = await notesHarness();
+  await h.crew.deliverNotes(h.paseo, h.capitan);
+  assert.deepEqual(h.sent, []);
 
-  await crew.note(captain, "[Inspector] Aprobado T-1");
-  await crew.deliverNotes(paseo, captain);
-  await crew.deliverNotes(paseo, captain);
-  assert.deepEqual(sent, [
+  await h.crew.note(h.capitan, "[Inspector] Aprobado T-9");
+  await h.crew.deliverNotes(h.paseo, h.capitan);
+  await h.crew.deliverNotes(h.paseo, h.capitan);
+  assert.deepEqual(h.sent, [
     {
       agentId: "agent-c1",
-      text: "[Harness] Notas desde tu último turno:\n[Inspector] Aprobado T-1",
+      text: "[Harness] Notas desde tu último turno:\n[Inspector] Aprobado T-9",
       behavior: "steer",
     },
   ]);
 });
 
 test("a failed delivery keeps the notes for the next one", async () => {
-  const { crew, state, paseo, captain } = harness({ failSend: true });
-  await crew.note(captain, "nota");
-  await assert.rejects(crew.tell(paseo, captain, "aviso"));
+  const h = await notesHarness({ failSend: true });
+  await h.crew.note(h.capitan, "nota");
+  await assert.rejects(h.crew.tell(h.paseo, h.capitan, "aviso"));
   assert.deepEqual(
-    state.takeCaptainNotes("c1").map((note) => note.text),
+    h.state.takeCaptainNotes("c1").map((note) => note.text),
     ["nota"],
   );
 });
 
-test("an approval leaves a note and does not wake the Capitán", async () => {
-  const { sent, state } = await inspect("aprobado");
-  assert.deepEqual(sent, []);
-  const notes = state.takeCaptainNotes("c1");
+test("an Inspector approval leaves a note and does not wake the Capitán", async () => {
+  const h = await inspect("aprobado");
+  assert.deepEqual(h.sent, []);
+  const notes = h.state.takeCaptainNotes("c1");
   assert.equal(notes.length, 1);
-  assert.match(notes[0].text, /^\[Inspector\] Aprobado T-1 \(ronda 1\)/);
-  assert.equal(state.pendingAsk("T-1", "merge")?.kind, "merge");
+  assert.match(notes[0].text, /^\[Inspector\] Aprobado T-9 \(ronda 1\)/);
+  assert.equal(h.state.pendingAsk("T-9", "merge")?.kind, "merge");
 });
 
-test("a rejection wakes the Capitán as before", async () => {
-  const { sent, state } = await inspect("rechazado");
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /^\[Inspector\] Rechazado T-1 \(ronda 1\)/);
-  assert.equal(sent[0].behavior, "queue");
-  assert.deepEqual(state.takeCaptainNotes("c1"), []);
+test("an Inspector rejection wakes the Capitán as before", async () => {
+  const h = await inspect("rechazado");
+  assert.equal(h.sent.length, 1);
+  assert.match(h.sent[0].text, /^\[Inspector\] Rechazado T-9 \(ronda 1\)/);
+  assert.equal(h.sent[0].behavior, "queue");
+  assert.deepEqual(h.state.takeCaptainNotes("c1"), []);
 });
 
 const DIFF = `diff --git a/src/a.ts b/src/a.ts
@@ -186,16 +357,8 @@ test("diffFingerprint changes with a changed line or another PR", () => {
 });
 
 async function approvedRound(diffs: string[]) {
-  const h = harness();
-  const ticket = h.state.insertTicket({
-    id: "T-2",
-    kind: "ticket",
-    source: "test",
-    title: "Ticket",
-    body: "",
-    captainId: "c1",
-    idempotencyKey: null,
-  });
+  const h = await notesHarness();
+  const ticket = notesTicket(h.state, "T-8");
   const inspection = h.state.insertInspection(ticket.id);
   h.state.updateInspection(inspection.id, {
     status: "aprobado",
@@ -206,32 +369,32 @@ async function approvedRound(diffs: string[]) {
 }
 
 test("a new head with the same diff keeps the approval, now for the new head", async () => {
-  const { crew, state, ticket } = await approvedRound([DIFF]);
+  const h = await approvedRound([DIFF]);
   const rebased = DIFF.replace("@@ -10,6 +10,7 @@", "@@ -42,6 +42,7 @@");
   assert.equal(
-    await crew.inspector.approvalSurvives(ticket, ["new-head"], async () => [rebased]),
+    await h.crew.inspector.approvalSurvives(h.ticket, ["new-head"], async () => [rebased]),
     true,
   );
-  assert.deepEqual(await crew.inspector.approvedHeads("T-2"), ["new-head"]);
-  assert.equal(state.latestInspection("T-2")?.round, 1);
+  assert.deepEqual(await h.crew.inspector.approvedHeads("T-8"), ["new-head"]);
+  assert.equal(h.state.latestInspection("T-8")?.round, 1);
 });
 
 test("a new head with another diff loses the approval", async () => {
-  const { crew, ticket } = await approvedRound([DIFF]);
+  const h = await approvedRound([DIFF]);
   const edited = DIFF.replace("const y = 2;", "const y = 3;");
   assert.equal(
-    await crew.inspector.approvalSurvives(ticket, ["new-head"], async () => [edited]),
+    await h.crew.inspector.approvalSurvives(h.ticket, ["new-head"], async () => [edited]),
     false,
   );
-  assert.deepEqual(await crew.inspector.approvedHeads("T-2"), ["old-head"]);
+  assert.deepEqual(await h.crew.inspector.approvedHeads("T-8"), ["old-head"]);
 });
 
 test("a round approved before diffs were fingerprinted needs a new round", async () => {
-  const { crew, state, ticket } = await approvedRound([DIFF]);
-  const legacy = state.insertInspection(ticket.id);
-  state.updateInspection(legacy.id, { status: "aprobado", heads: ["old-head"] });
+  const h = await approvedRound([DIFF]);
+  const legacy = h.state.insertInspection(h.ticket.id);
+  h.state.updateInspection(legacy.id, { status: "aprobado", heads: ["old-head"] });
   assert.equal(
-    await crew.inspector.approvalSurvives(ticket, ["new-head"], async () => [DIFF]),
+    await h.crew.inspector.approvalSurvives(h.ticket, ["new-head"], async () => [DIFF]),
     false,
   );
 });
