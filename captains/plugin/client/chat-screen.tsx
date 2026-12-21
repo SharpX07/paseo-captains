@@ -30,6 +30,7 @@ import {
   useOverview,
 } from "./overview";
 import type { PermissionResponse } from "./permission-types";
+import { PermissionCard } from "./permission-card";
 import { QuestionCard } from "./question-card";
 import { composerHint, resolveSendBehavior, type SendBehavior, sendLabel } from "./send-behavior";
 import { useAttachments } from "./use-attachments";
@@ -225,34 +226,6 @@ function buildStyles(c: Colors) {
     },
     queueText: { color: c.foreground, fontSize: 13, fontWeight: "600" },
     composerFooter: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: -6 },
-    permission: {
-      marginTop: 14,
-      marginLeft: AVATAR + 8,
-      padding: 14,
-      gap: 8,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: c.statusWarning,
-      backgroundColor: c.surface1,
-      maxWidth: 520,
-    },
-    permissionTitle: { color: c.foreground, fontSize: 14, fontWeight: "600" },
-    permissionText: { color: c.foregroundMuted, fontSize: 13, lineHeight: 18 },
-    permissionActions: { flexDirection: "row", gap: 8, marginTop: 2 },
-    allow: {
-      paddingVertical: 7,
-      paddingHorizontal: 14,
-      borderRadius: 16,
-      backgroundColor: c.accent,
-    },
-    allowText: { color: c.accentForeground, fontSize: 13, fontWeight: "600" },
-    deny: {
-      paddingVertical: 7,
-      paddingHorizontal: 14,
-      borderRadius: 16,
-      backgroundColor: c.surface2,
-    },
-    denyText: { color: c.foreground, fontSize: 13, fontWeight: "500" },
     input: {
       color: c.foreground,
       fontSize: 15,
@@ -749,50 +722,6 @@ function Composer({
   );
 }
 
-const ALLOW: PermissionResponse = { behavior: "allow" };
-const DENY: PermissionResponse = { behavior: "deny" };
-
-function PermissionCard({
-  styles,
-  permission,
-  onRespond,
-}: {
-  styles: Styles;
-  permission: ChatPermission;
-  onRespond: (id: string, response: PermissionResponse) => Promise<void>;
-}) {
-  const toast = useToast();
-  const answer = useCallback(
-    (response: PermissionResponse) =>
-      onRespond(permission.id, response).catch((error: unknown) =>
-        toast.show(errorText(error), { variant: "error" }),
-      ),
-    [onRespond, permission.id, toast],
-  );
-  const allow = useCallback(() => void answer(ALLOW), [answer]);
-  const deny = useCallback(() => void answer(DENY), [answer]);
-  return (
-    <View style={styles.permission}>
-      <Text style={styles.permissionTitle}>
-        {permission.title ?? `Quiere usar ${permission.name}`}
-      </Text>
-      {permission.description ? (
-        <Text style={styles.permissionText} numberOfLines={6}>
-          {permission.description}
-        </Text>
-      ) : null}
-      <View style={styles.permissionActions}>
-        <Pressable accessibilityRole="button" onPress={allow} style={styles.allow}>
-          <Text style={styles.allowText}>Permitir</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={deny} style={styles.deny}>
-          <Text style={styles.denyText}>Rechazar</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
 const NEAR_BOTTOM = 160;
 
 function Transcript({
@@ -871,7 +800,7 @@ function Transcript({
         ) : (
           <PermissionCard
             key={permission.id}
-            styles={styles}
+            colors={colors}
             permission={permission}
             onRespond={onRespond}
           />
