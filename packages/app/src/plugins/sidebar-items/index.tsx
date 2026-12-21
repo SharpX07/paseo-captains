@@ -30,10 +30,12 @@ import {
 import { hostIdFromPathname } from "../routes";
 import {
   selectPluginSidebarTarget,
+  splitPluginSidebarGroupByHost,
   type PluginFooterSidebarGroup,
   type PluginSidebarGroup,
   type PluginSidebarTarget,
 } from "../sidebar-groups";
+import { PluginHostHeading } from "../sidebar-view/host-section";
 import { isHostConnectionReachable } from "../sidebar-view/catalog";
 import { currentPluginScreen } from "../surface-contribution";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
@@ -79,6 +81,19 @@ type PluginSidebarItemHostProps = Omit<PluginSidebarItemEntryProps, "group"> & {
  * `addSidebarItem` group renders the app's own row.
  */
 export function PluginSidebarItem({ group, ...props }: PluginSidebarItemEntryProps) {
+  if (group.kind !== "footer" && props.section === "header" && group.targets.length > 1) {
+    // One row per host, each under its host's heading, so a dead host cannot stand in for a live one.
+    return (
+      <>
+        {splitPluginSidebarGroupByHost(group).map((hostGroup) => (
+          <View key={hostGroup.targets[0].plugin.serverId} testID="plugin-sidebar-host-group">
+            <PluginHostHeading serverId={hostGroup.targets[0].plugin.serverId} />
+            <PluginSidebarItem {...props} group={hostGroup} />
+          </View>
+        ))}
+      </>
+    );
+  }
   if (group.kind === "legacy") {
     return <LegacyPluginSidebarRow group={group} onBeforeNavigate={props.onBeforeNavigate} />;
   }

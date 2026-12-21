@@ -138,6 +138,17 @@ export function selectPluginSidebarTarget<Group extends PluginSidebarGroup>(
   );
 }
 
+/**
+ * One group per host that contributes the item, for the sidebar sections that draw a row per host.
+ * A group on one host is returned as it is.
+ */
+export function splitPluginSidebarGroupByHost<
+  Group extends PluginSidebarItemGroup | Extract<PluginSidebarGroup, { kind: "legacy" }>,
+>(group: Group): Group[] {
+  if (group.targets.length < 2) return [group];
+  return group.targets.map((target) => ({ ...group, targets: [target] }));
+}
+
 /** Footer placement and rendering must use the same installation for this arrangement. */
 export function scopePluginSidebarFooterGroup(
   group: PluginSidebarItemGroup,
