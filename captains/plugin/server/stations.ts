@@ -245,12 +245,21 @@ export class Stations {
     agentId: string,
     result: Finish | null,
   ): Promise<"done" | "running" | "not_started"> {
-    if (this.concluding.has(agentId)) return "done";
+    // An early "done" still records the turn: a Marinero that already reported is no longer
+    // trabajando, and its turn's tokens were lost. recordTurn skips a turn it already has.
+    if (this.concluding.has(agentId)) {
+      await this.recordOnly(paseo, agentId);
+      return "done";
+    }
     this.concluding.add(agentId);
     try {
       const state = await this.crew.state();
       const marinero = state.marinero(agentId);
-      if (!marinero?.serverId || marinero.status !== "trabajando") return "done";
+      if (!marinero?.serverId) return "done";
+      if (marinero.status !== "trabajando") {
+        await this.recordOnly(paseo, agentId);
+        return "done";
+      }
       const api = await this.api(paseo, marinero.serverId);
       const ref = api.agents.ref(agentId);
       const snapshot = result?.final ?? (await ref.refresh())?.agent ?? null;
@@ -276,6 +285,19 @@ export class Stations {
       return "done";
     } finally {
       this.concluding.delete(agentId);
+    }
+  }
+
+  private async recordOnly(paseo: PaseoApi, agentId: string) {
+    try {
+      const marinero = (await this.crew.state()).marinero(agentId);
+      if (!marinero?.serverId) return;
+      const api = await this.api(paseo, marinero.serverId);
+      const snapshot = (await api.agents.ref(agentId).refresh())?.agent ?? null;
+      if (!snapshot || snapshot.status === "running" || snapshot.status === "initializing") return;
+      await this.crew.recordTurn(api, agentId, snapshot.metadata ?? {});
+    } catch (error) {
+      console.error(`[captains] estación: no se registró el turno de ${agentId}`, error);
     }
   }
 

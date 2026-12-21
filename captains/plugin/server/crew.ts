@@ -27,6 +27,7 @@ import type {
   Ask,
   AskKind,
   Captain,
+  CaptainNote,
   Marinero,
   MarineroStatus,
   State,
@@ -50,6 +51,29 @@ export const CLOSE_HINT =
   "Para cerrarlo usa ticket_update con hecho o descartado; en keep pasa los Marineros que quieras conservar con su worktree. El resto se archiva y sus worktrees se liberan. Mientras no lo cierres, sus Marineros y worktrees se quedan como están.";
 
 export type PaseoApi = PluginHandlerContext["paseo"];
+type PaseoAgentUsage = ReturnType<PaseoApi["agents"]["ref"]>["lastUsage"];
+
+// Pending notes go before the message that carries them, oldest first.
+export function withNotes(notes: CaptainNote[], text: string | null): string {
+  if (notes.length === 0) return text ?? "";
+  const header = "[Harness] Notas desde tu último turno:";
+  const body = [header, ...notes.map((item) => item.text)].join("\n");
+  return text === null ? body : `${body}\n\n${text}`;
+}
+
+// inputTokens stays fresh plus cache read, as the budgets read it. Paseo's usage does not carry
+// Claude's cache writes yet, so cacheCreationTokens stays 0.
+function turnTokens(usage: PaseoAgentUsage | null) {
+  const fresh = usage?.inputTokens ?? 0;
+  const cacheRead = usage?.cachedInputTokens ?? 0;
+  return {
+    inputTokens: fresh + cacheRead,
+    outputTokens: usage?.outputTokens ?? 0,
+    totalCostUsd: usage?.totalCostUsd ?? null,
+    freshInputTokens: fresh,
+    cacheReadTokens: cacheRead,
+  };
+}
 
 function turnRole(captain: unknown, marinero: unknown, tagged: string | undefined) {
   if (captain) return "capitan";
@@ -442,6 +466,7 @@ export class Crew {
     let route = routeByRules(ticket, labels, captains);
     if (!route) {
       const layout = await this.layout();
+      await this.ensureProfiles(paseo);
       route = await routeWithPractico({
         paseo,
         settings: await this.deps.settings(),
@@ -594,7 +619,12 @@ export class Crew {
     const approved = await this.inspector.approvedHeads(ticket.id);
     if (!approved) return true;
     const current = await Promise.all(ticket.prs.map((pr) => prFacts(pr.url)));
-    return current.some((pr, index) => pr.state === "OPEN" && pr.headSha !== approved[index]);
+    const moved = current.some(
+      (pr, index) => pr.state === "OPEN" && pr.headSha !== approved[index],
+    );
+    if (!moved) return false;
+    const heads = current.map((pr) => pr.headSha);
+    return !(await this.inspector.approvalSurvives(ticket, heads));
   }
 
   async answerAsk(paseo: PaseoApi, id: string, answer: string): Promise<Ask> {
@@ -709,10 +739,42 @@ export class Crew {
   }
 
   // Writes to a Capitán as a tail note. A message from the plugin would interrupt a running turn
-  // by default; queueing lets the Capitán finish what it is doing first.
+  // by default; queueing lets the Capitán finish what it is doing first. Pending notes ride along.
   async tell(paseo: PaseoApi, captain: Captain, text: string) {
     if (!captain.agentId) throw new CrewError(`${captain.id} no tiene agente`);
-    await paseo.agents.ref(captain.agentId).send(text, { activeTurnBehavior: "queue" });
+    const state = await this.state();
+    const notes = state.takeCaptainNotes(captain.id);
+    try {
+      await paseo.agents
+        .ref(captain.agentId)
+        .send(withNotes(notes, text), { activeTurnBehavior: "queue" });
+    } catch (error) {
+      state.returnCaptainNotes(notes.map((item) => item.id));
+      throw error;
+    }
+  }
+
+  // Leaves news for the Capitán's next turn without starting one: every wake reads its whole
+  // context. The next tell carries it, or deliverNotes when a turn starts some other way.
+  async note(captain: Captain, text: string) {
+    (await this.state()).insertCaptainNote(captain.id, text);
+  }
+
+  // A Capitán's turn just started: Miguel wrote, or Paseo told it an agent finished. Pending notes
+  // enter that running turn as a steer instead of waking it again later.
+  async deliverNotes(paseo: PaseoApi, captain: Captain) {
+    if (!captain.agentId) return;
+    const state = await this.state();
+    const notes = state.takeCaptainNotes(captain.id);
+    if (notes.length === 0) return;
+    try {
+      await paseo.agents
+        .ref(captain.agentId)
+        .send(withNotes(notes, null), { activeTurnBehavior: "steer" });
+    } catch (error) {
+      state.returnCaptainNotes(notes.map((item) => item.id));
+      throw error;
+    }
   }
 
   // Marineros
@@ -992,14 +1054,11 @@ export class Crew {
     if (!role) return;
     const ref = paseo.agents.ref(agentId);
     await ref.refresh();
-    const usage = ref.lastUsage;
     state.recordTurn({
       agentId,
       role,
       captainId: captain?.id ?? marinero?.captainId ?? tagged.captain ?? null,
-      inputTokens: (usage?.inputTokens ?? 0) + (usage?.cachedInputTokens ?? 0),
-      outputTokens: usage?.outputTokens ?? 0,
-      totalCostUsd: usage?.totalCostUsd ?? null,
+      ...turnTokens(ref.lastUsage),
     });
   }
 }

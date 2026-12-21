@@ -137,6 +137,23 @@ const MIGRATIONS: string[] = [
   ALTER TABLE captains ADD COLUMN read_at TEXT;
   ALTER TABLE captains ADD COLUMN retired_at TEXT;
   `,
+  // usage: input_tokens stays fresh plus cache read, as before; the parts go in their own columns.
+  // diff_hash: fingerprint of the diffs a round inspected, so a rebase that leaves them as they
+  // were keeps the approval. captain_notes: news for a Capitán's next turn that must not wake it.
+  `
+  ALTER TABLE usage ADD COLUMN fresh_input_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE usage ADD COLUMN cache_read_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE usage ADD COLUMN cache_creation_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE inspections ADD COLUMN diff_hash TEXT;
+  CREATE TABLE captain_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    captain_id TEXT NOT NULL REFERENCES captains(id),
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    delivered_at TEXT
+  );
+  CREATE INDEX captain_notes_pending ON captain_notes(captain_id) WHERE delivered_at IS NULL;
+  `,
 ];
 
 const TABLES = ["captains", "tickets", "asks", "marineros", "usage"] as const;
@@ -190,8 +207,15 @@ export interface Inspection {
   agentId: string | null;
   verdict: unknown;
   reportPath: string | null;
+  // Fingerprint of the diffs the round inspected; null before the Inspector ran.
+  diffHash: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CaptainNote {
+  id: number;
+  text: string;
 }
 
 export interface Pr {
@@ -364,6 +388,7 @@ function toInspection(row: Row): Inspection {
     agentId: strOrNull(row.agent_id),
     verdict: row.verdict_json ? JSON.parse(str(row.verdict_json)) : null,
     reportPath: strOrNull(row.report_path),
+    diffHash: strOrNull(row.diff_hash),
     createdAt: str(row.created_at),
     updatedAt: str(row.updated_at),
   };
@@ -854,6 +879,7 @@ export class State {
       agentId?: string | null;
       verdict?: unknown;
       reportPath?: string;
+      diffHash?: string;
     },
   ): Inspection | null {
     const current = this.inspection(id);
@@ -861,7 +887,7 @@ export class State {
     this.db
       .prepare(
         `UPDATE inspections SET status = ?, attempts = ?, heads_json = ?, agent_id = ?,
-          verdict_json = ?, report_path = ?, updated_at = ? WHERE id = ?`,
+          verdict_json = ?, report_path = ?, diff_hash = ?, updated_at = ? WHERE id = ?`,
       )
       .run(
         patch.status ?? current.status,
@@ -870,6 +896,7 @@ export class State {
         patch.agentId === undefined ? current.agentId : patch.agentId,
         JSON.stringify(patch.verdict === undefined ? current.verdict : patch.verdict),
         patch.reportPath ?? current.reportPath,
+        patch.diffHash ?? current.diffHash,
         now(),
         id,
       );
@@ -924,6 +951,34 @@ export class State {
     for (const id of ids) statement.run(at, id);
   }
 
+  // Captain notes
+
+  insertCaptainNote(captainId: string, text: string): void {
+    this.db
+      .prepare("INSERT INTO captain_notes (captain_id, text, created_at) VALUES (?, ?, ?)")
+      .run(captainId, text, now());
+  }
+
+  // Marks a Capitán's pending notes delivered and returns them, oldest first. Taking them in one
+  // step keeps two deliveries from carrying the same note.
+  takeCaptainNotes(captainId: string): CaptainNote[] {
+    const rows = this.db
+      .prepare(
+        "SELECT id, text FROM captain_notes WHERE captain_id = ? AND delivered_at IS NULL ORDER BY id",
+      )
+      .all(captainId) as Row[];
+    const statement = this.db.prepare("UPDATE captain_notes SET delivered_at = ? WHERE id = ?");
+    const at = now();
+    for (const row of rows) statement.run(at, Number(row.id));
+    return rows.map((row) => ({ id: Number(row.id), text: str(row.text) }));
+  }
+
+  // Puts notes back after a delivery that failed.
+  returnCaptainNotes(ids: number[]): void {
+    const statement = this.db.prepare("UPDATE captain_notes SET delivered_at = NULL WHERE id = ?");
+    for (const id of ids) statement.run(id);
+  }
+
   markCaptainWoken(captainId: string): void {
     this.db.prepare("UPDATE captains SET woken_at = ? WHERE id = ?").run(now(), captainId);
   }
@@ -949,7 +1004,8 @@ export class State {
 
   // Records one finished turn. Claude reports cost as a running total for the provider process,
   // so the turn's cost is the difference from the last total seen; a smaller total means the
-  // process restarted and the whole value belongs to this turn.
+  // process restarted and the whole value belongs to this turn. An unchanged total means no new
+  // turn: the same turn seen twice is recorded once. inputTokens is fresh plus cache read.
   recordTurn(input: {
     agentId: string;
     role: string;
@@ -957,12 +1013,16 @@ export class State {
     inputTokens: number;
     outputTokens: number;
     totalCostUsd: number | null;
+    freshInputTokens?: number;
+    cacheReadTokens?: number;
+    cacheCreationTokens?: number;
   }): number {
     let cost = 0;
     if (input.totalCostUsd !== null) {
       const row = this.db
         .prepare("SELECT total_cost_usd FROM cost_cursor WHERE agent_id = ?")
         .get(input.agentId) as { total_cost_usd: number } | undefined;
+      if (row && row.total_cost_usd === input.totalCostUsd) return 0;
       const previous = row?.total_cost_usd ?? 0;
       cost = input.totalCostUsd >= previous ? input.totalCostUsd - previous : input.totalCostUsd;
       this.db
@@ -974,8 +1034,9 @@ export class State {
     }
     this.db
       .prepare(
-        `INSERT INTO usage (agent_id, role, captain_id, at, input_tokens, output_tokens, cost_usd)
-          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO usage (agent_id, role, captain_id, at, input_tokens, output_tokens, cost_usd,
+          fresh_input_tokens, cache_read_tokens, cache_creation_tokens)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.agentId,
@@ -985,6 +1046,9 @@ export class State {
         input.inputTokens,
         input.outputTokens,
         cost,
+        input.freshInputTokens ?? 0,
+        input.cacheReadTokens ?? 0,
+        input.cacheCreationTokens ?? 0,
       );
     return cost;
   }
