@@ -94,10 +94,9 @@ El plugin usa `gh`, con la sesión de la máquina, para leer PRs, comentar la gu
 
 El plugin mantiene un perfil de proveedor por rol (`captains-capitan`, `-marinero`, `-inspector`,
 `-practico`) en la configuración del daemon, y el del Marinero en cada estación. Cuando el rol corre
-en Claude Code, el perfil le quita el entorno del usuario: la fuente de ajustes `user` (plugins con
-sus skills y hooks, servidores MCP del usuario) y los conectores de claude.ai. Eso son 18 a 40 mil
-tokens por agente que ninguno usa. Las credenciales de Claude Code y las herramientas de Paseo no
-dependen de esos ajustes y se conservan; el `env` de `~/.claude/settings.json` no llega.
+en Claude Code, carga el entorno del usuario como cualquier agente (ajustes `user`, `project` y
+`local`, sus plugins y los conectores de claude.ai) y solo añade las variables de Claude Code que su
+rol necesita:
 
 - **Capitán.** Trabaja con una ventana de contexto de `roles.capitan.contextWindowTokens` (170 mil
   por defecto; `null` deja la del modelo). Claude Code compacta 33 mil por debajo de la ventana, así
