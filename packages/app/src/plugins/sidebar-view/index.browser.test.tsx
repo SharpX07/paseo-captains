@@ -26,6 +26,7 @@ beforeEach(() => vi.stubGlobal("React", React));
 const HOST_ID = "sidebar-view-cold-start-host";
 const PLUGIN_ID = "sidebar-view-cold-start-plugin";
 const SLOT_BOUNDS = { flex: 1, width: 320, height: 400 } as const;
+const PAIR_HOSTS = ["sidebar-view-pair-up", "sidebar-view-pair-down"] as const;
 const noop = () => {};
 
 let root: Root | null = null;
@@ -112,6 +113,7 @@ afterEach(async () => {
   await AsyncStorage.clear();
   seedConfiguredHosts([], false);
   pluginRegistry.removeHost(HOST_ID);
+  for (const serverId of PAIR_HOSTS) pluginRegistry.removeHost(serverId);
 });
 
 describe("SidebarViewSlot cold-start skeleton", () => {
@@ -381,5 +383,79 @@ describe("SidebarViewSlot bottom inset", () => {
     expect(desktopFooterRect.bottom).toBeCloseTo(desktopSlotRect.bottom, 0.5);
 
     await defaultSidebarViewSelectionStore.setSelection("default");
+  });
+});
+
+describe("SidebarViewSlot with the view on two hosts", () => {
+  it("draws one labelled section per host and does not mount the view of the host that is down", async () => {
+    const [upHost, downHost] = PAIR_HOSTS;
+    seedConfiguredHosts([upHost, downHost]);
+    setHostRuntimeSnapshot(upHost, { client: createFakeClient(), connectionStatus: "online" });
+    setHostRuntimeSnapshot(downHost, { client: createFakeClient(), connectionStatus: "online" });
+    // The selection store outlives each test, so set it through the store.
+    await defaultSidebarViewSelectionStore.setSelection(`${PLUGIN_ID}/workspaces`);
+    const bundle = `(function(require) {
+      const React = require("react");
+      const { Text } = require("react-native");
+      return { default: function(client) {
+        client.addSidebarView({
+          id: "workspaces",
+          title: "Plugin Workspaces",
+          Component: function View() {
+            return React.createElement(Text, { testID: "pair-plugin-view" }, "Plugin sidebar ready");
+          },
+        });
+        return function() {};
+      }};
+    })`;
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <QueryClientProvider client={queryClient}>
+          <CoreRegistriesProvider>
+            <ToastProvider>
+              <SidebarHarness />
+            </ToastProvider>
+          </CoreRegistriesProvider>
+        </QueryClientProvider>,
+      );
+    });
+    await act(async () => {
+      for (const serverId of PAIR_HOSTS) {
+        pluginExecutionApprovals.setDecision(serverId, PLUGIN_ID, "approved");
+        const client = createFakeClient();
+        pluginRegistry.installCatalog(
+          serverId,
+          [{ id: PLUGIN_ID, requirements: { paseo: ">=0.8.0" }, clientBundle: bundle }],
+          { client, audio: { play: async () => 0 } },
+        );
+        pluginRegistry.setCatalogStatus(serverId, "ready");
+      }
+    });
+
+    await expect
+      .poll(() => container?.querySelectorAll('[data-testid="pair-plugin-view"]').length)
+      .toBe(2);
+    for (const serverId of PAIR_HOSTS) {
+      const section = container.querySelector(
+        `[data-testid="plugin-sidebar-view-host-${serverId}"]`,
+      );
+      expect(section?.textContent).toContain(serverId);
+    }
+
+    await act(async () => {
+      setHostRuntimeSnapshot(downHost, { connectionStatus: "offline" });
+    });
+
+    const downSection = container.querySelector(
+      `[data-testid="plugin-sidebar-view-host-${downHost}"]`,
+    );
+    expect(downSection?.textContent).toContain("Offline");
+    expect(downSection?.querySelector('[data-testid="pair-plugin-view"]')).toBeNull();
+    const upSection = container.querySelector(`[data-testid="plugin-sidebar-view-host-${upHost}"]`);
+    expect(upSection?.querySelector('[data-testid="pair-plugin-view"]')).not.toBeNull();
   });
 });

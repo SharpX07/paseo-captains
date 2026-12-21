@@ -104,9 +104,12 @@ function Harness() {
   );
 }
 
-async function mountOnHosts(statuses: Record<string, "online" | "offline">) {
-  seedConfiguredHosts(HOSTS);
-  for (const serverId of HOSTS) {
+async function mountOnHosts(
+  statuses: Record<string, "online" | "offline">,
+  hosts: readonly string[] = HOSTS,
+) {
+  seedConfiguredHosts(hosts);
+  for (const serverId of hosts) {
     setHostRuntimeSnapshot(serverId, {
       client: createFakeClient(),
       connectionStatus: statuses[serverId],
@@ -128,7 +131,7 @@ async function mountOnHosts(statuses: Record<string, "online" | "offline">) {
     );
   });
   await act(async () => {
-    for (const serverId of HOSTS) {
+    for (const serverId of hosts) {
       const client = createFakeClient();
       pluginRegistry.installCatalog(
         serverId,
@@ -206,5 +209,18 @@ describe("plugin header items on several hosts", () => {
     ).toContain("Offline");
     expect(inertBodies(groupB!)).toHaveLength(1);
     expect(groupA?.textContent).not.toContain("Offline");
+  });
+
+  it("leaves a lone installation as it was when its host is down", async () => {
+    await mountOnHosts({ "header-host-a": "offline" }, ["header-host-a"]);
+
+    expect(container?.querySelector('[data-testid="plugin-sidebar-host-group"]')).toBeNull();
+    const bodies = Array.from(
+      container?.querySelectorAll('[data-testid="header-item-body"]') ?? [],
+    );
+    expect(bodies).toHaveLength(1);
+    for (let node: Element | null = bodies[0] ?? null; node; node = node.parentElement) {
+      expect(getComputedStyle(node).pointerEvents).not.toBe("none");
+    }
   });
 });

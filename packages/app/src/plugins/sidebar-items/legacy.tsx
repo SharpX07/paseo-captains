@@ -16,9 +16,12 @@ import { DimWhenUnreachable, useHostReachability } from "./reachability";
 export function LegacyPluginSidebarRow({
   group,
   onBeforeNavigate,
+  perHost = false,
 }: {
   group: Extract<PluginSidebarGroup, { kind: "legacy" }>;
   onBeforeNavigate?: () => void;
+  /** One host's copy of a row drawn per host: it dims when that host is down. */
+  perHost?: boolean;
 }) {
   const pathname = usePathname();
   const identity = { kind: "sidebar", id: group.contributionId } as const;
@@ -27,13 +30,9 @@ export function LegacyPluginSidebarRow({
     [group.targets],
   );
   const isHostReachable = useHostReachability(serverIds);
-  const target = selectPluginSidebarTarget(
-    group,
-    hostIdFromPathname(pathname),
-    undefined,
-    isHostReachable,
-  );
-  const unreachable = !isHostReachable(target.plugin.serverId);
+  const target = selectPluginSidebarTarget(group, hostIdFromPathname(pathname));
+  // With one installation nothing changes: the row is never dimmed.
+  const unreachable = (perHost || serverIds.length > 1) && !isHostReachable(target.plugin.serverId);
   const route = buildPluginSurfaceRoute(target.plugin.serverId, group.pluginId, identity);
   const isActive = group.targets.some(
     (candidate) =>
@@ -55,6 +54,6 @@ export function LegacyPluginSidebarRow({
       variant="compact"
     />
   );
-  // Every host with this row is down: dimmed and inert rather than opening a dead host.
+  // The chosen host is down: dimmed and inert rather than opening a dead host.
   return <DimWhenUnreachable unreachable={unreachable}>{row}</DimWhenUnreachable>;
 }

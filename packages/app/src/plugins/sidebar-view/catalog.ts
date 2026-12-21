@@ -8,10 +8,7 @@ export interface SidebarViewInstallation {
   view: InstalledPlugin["sidebarViews"][number];
 }
 
-/**
- * A view as the user picks it: one per plugin and view id, however many hosts install it. The
- * selection stores `id`, so it does not name a host; the sidebar draws one section per installation.
- */
+/** A view as the user picks it: one per plugin and view id. The sidebar draws a section per installation. */
 export interface SidebarViewEntry {
   id: string;
   title: string;

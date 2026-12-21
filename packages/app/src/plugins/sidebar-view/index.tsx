@@ -165,7 +165,7 @@ export function SidebarViewSlot({
 }
 
 function SidebarView({
-  installation: entry,
+  installation,
   dismiss,
   theme,
 }: {
@@ -186,8 +186,8 @@ function SidebarView({
   const activeAgent =
     selection && focusedAgentId ? entityRefs.agent(selection.serverId, focusedAgentId) : null;
   const environment = useMemo(
-    () => ({ installation: entry.plugin, state: source, toast }),
-    [entry.plugin, toast],
+    () => ({ installation: installation.plugin, state: source, toast }),
+    [installation.plugin, toast],
   );
   const navigation = useMemo<PluginSidebarViewProps["navigation"]>(
     () => ({
@@ -247,12 +247,12 @@ function SidebarView({
   );
   const occurrenceContext = useMemo(
     () => ({
-      occurrenceKey: `plugin-sidebar-view:${entry.plugin.serverId}:${entry.plugin.id}:${entry.view.id}`,
+      occurrenceKey: `plugin-sidebar-view:${installation.plugin.serverId}:${installation.plugin.id}:${installation.view.id}`,
       ephemeral: true,
     }),
-    [entry.plugin.id, entry.plugin.serverId, entry.view.id],
+    [installation.plugin.id, installation.plugin.serverId, installation.view.id],
   );
-  const Component = entry.view.Component;
+  const Component = installation.view.Component;
   return (
     <PluginEnvironmentProvider environment={environment}>
       <MarkdownOccurrenceContext.Provider value={occurrenceContext}>

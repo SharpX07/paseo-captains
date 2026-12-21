@@ -69,6 +69,8 @@ interface PluginSidebarItemEntryProps {
   onBeforeNavigate?: () => void;
   /** How its kit rows draw. A header item draws as rows and a footer item inline by default. */
   presentation?: SidebarItemPresentation;
+  /** The row is one host's copy of an item drawn per host, so it dims when that host is down. */
+  perHost?: boolean;
 }
 
 type PluginSidebarItemHostProps = Omit<PluginSidebarItemEntryProps, "group"> & {
@@ -88,14 +90,20 @@ export function PluginSidebarItem({ group, ...props }: PluginSidebarItemEntryPro
         {splitPluginSidebarGroupByHost(group).map((hostGroup) => (
           <View key={hostGroup.targets[0].plugin.serverId} testID="plugin-sidebar-host-group">
             <PluginHostHeading serverId={hostGroup.targets[0].plugin.serverId} />
-            <PluginSidebarItem {...props} group={hostGroup} />
+            <PluginSidebarItem {...props} group={hostGroup} perHost />
           </View>
         ))}
       </>
     );
   }
   if (group.kind === "legacy") {
-    return <LegacyPluginSidebarRow group={group} onBeforeNavigate={props.onBeforeNavigate} />;
+    return (
+      <LegacyPluginSidebarRow
+        group={group}
+        onBeforeNavigate={props.onBeforeNavigate}
+        perHost={props.perHost}
+      />
+    );
   }
   return <ThemedPluginSidebarItem {...props} group={group} uniProps={pluginThemeMapping} />;
 }
@@ -106,6 +114,7 @@ function PluginSidebarItemHost({
   fallbackAnchorRef,
   onBeforeNavigate,
   presentation = section === "footer" ? "inline" : "row",
+  perHost = false,
   theme,
 }: PluginSidebarItemHostProps & { theme: PluginTheme }) {
   const pathname = usePathname();
@@ -117,8 +126,9 @@ function PluginSidebarItemHost({
   const target =
     group.kind === "footer"
       ? group.target
-      : selectPluginSidebarTarget(group, hostIdFromPathname(pathname), undefined, isHostReachable);
-  const unreachable = !isHostReachable(target.plugin.serverId);
+      : selectPluginSidebarTarget(group, hostIdFromPathname(pathname));
+  // With one installation nothing changes: the row is never dimmed.
+  const unreachable = (perHost || serverIds.length > 1) && !isHostReachable(target.plugin.serverId);
   const content = (
     <PluginSidebarItemTargetHost
       key={`${target.plugin.serverId}:${target.item.id}`}
@@ -130,7 +140,7 @@ function PluginSidebarItemHost({
       theme={theme}
     />
   );
-  // Every host with this item is down: show it dimmed and inert rather than opening a dead host.
+  // The chosen host is down: show the row dimmed and inert rather than opening a dead host.
   return <DimWhenUnreachable unreachable={unreachable}>{content}</DimWhenUnreachable>;
 }
 

@@ -27,11 +27,7 @@ export function PluginHostHeading({ serverId }: { serverId: string }) {
   );
 }
 
-/**
- * One host's copy of a sidebar view, under the host's heading. A host the app cannot reach is
- * dimmed with its status and its view is not mounted, so nothing in it opens a workspace on a dead
- * host.
- */
+/** One host's copy of a sidebar view. A host the app cannot reach is dimmed and its view is not mounted. */
 export function SidebarViewHostSection({
   serverId,
   children,
