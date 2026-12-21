@@ -172,11 +172,19 @@ export const uploadAttachmentRpc = defineRpc({
   output: z.object({ path: z.string(), name: z.string(), size: z.number() }),
 });
 
-// The bytes of one saved attachment, as base64: only paths inside <root>/attachments are read.
+// The bytes of one saved attachment, as base64: only paths inside <root>/attachments or a Capitán's <repo>/.captains/attachments are read.
 export const readAttachmentRpc = defineRpc({
   name: "captains.attachment.read",
   input: z.object({ path: z.string().min(1) }),
   output: z.object({ name: z.string(), mimeType: z.string(), data: z.string() }),
+});
+
+// Where a saved attachment opens inside the Capitán's workspace: one from the legacy folder is
+// copied into <repo>/.captains/attachments first.
+export const openAttachmentRpc = defineRpc({
+  name: "captains.attachment.open",
+  input: z.object({ captainId: slug, path: z.string().min(1) }),
+  output: z.object({ path: z.string() }),
 });
 
 // The composer text of a Capitán's chat, kept by the daemon so it survives reloads on every device.
