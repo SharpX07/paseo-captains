@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { AskView } from "../shared/rpc";
 import { plainPreview } from "./chat-model";
-import { CaptainAvatar, type Look, lookFor, MOOD_LABELS } from "./character";
+import { CaptainAvatar, type Look, lookFor, lookLabel } from "./character";
 import { Badge, type Colors } from "./kit";
 import { type CaptainOverview, isUnread, pendingAsks, shortName, useOverview } from "./overview";
 
@@ -60,7 +60,7 @@ function shortTime(iso: string) {
 function preview(captain: CaptainOverview, look: Look) {
   if (look.state === "working") return { text: "Trabajando…", live: true };
   if (look.state === "alert" || look.state === "notify") {
-    return { text: MOOD_LABELS[look.state], live: true };
+    return { text: lookLabel(look), live: true };
   }
   const last = captain.lastMessage;
   if (!last) return { text: `Dominio ${captain.domain}`, live: false };

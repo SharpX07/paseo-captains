@@ -3,6 +3,15 @@ import type { Overview } from "../shared/rpc";
 import { startOfToday } from "./capitania";
 import type { Crew, PaseoApi } from "./crew";
 
+// What the agent waits on Miguel for. A pending request keeps its status at "running", so the
+// status alone reads as busy.
+function waitingOn(
+  requests: readonly { kind?: string }[] | undefined,
+): "permission" | "question" | null {
+  if (!requests || requests.length === 0) return null;
+  return requests.some((request) => request.kind === "question") ? "question" : "permission";
+}
+
 async function lastMessage(paseo: PaseoApi, agentId: string) {
   const page = await paseo.agents
     .ref(agentId)
@@ -82,6 +91,7 @@ export async function overview(crew: Crew, paseo: PaseoApi): Promise<Overview> {
   const captains = await Promise.all(
     state.captains().map(async (captain) => {
       let agentStatus: string | null = null;
+      let waiting: ReturnType<typeof waitingOn> = null;
       const last = captain.agentId ? await lastMessage(paseo, captain.agentId) : null;
       if (captain.agentId) {
         const refreshed = await paseo.agents
@@ -89,10 +99,12 @@ export async function overview(crew: Crew, paseo: PaseoApi): Promise<Overview> {
           .refresh()
           .catch(() => null);
         agentStatus = refreshed?.agent.status ?? null;
+        waiting = waitingOn(refreshed?.agent.pendingPermissions);
       }
       // The rows are fresh from the database, so they take the extra fields in place.
       return Object.assign(captain, {
         agentStatus,
+        waitingOn: waiting,
         lastMessage: last,
         marineros: marineros.filter(
           (marinero) => marinero.captainId === captain.id && !marinero.archivedAt,

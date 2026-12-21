@@ -201,6 +201,8 @@ export const overviewRpc = defineRpc({
     captains: z.array(
       captainSchema.extend({
         agentStatus: z.string().nullable(),
+        // Set while the agent waits on a permission or a question. Its status stays "running".
+        waitingOn: z.enum(["permission", "question"]).nullable().optional(),
         marineros: z.number(),
         // The latest message in its chat, for the sidebar preview.
         lastMessage: z

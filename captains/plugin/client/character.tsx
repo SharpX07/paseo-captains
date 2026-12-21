@@ -14,7 +14,7 @@ export type Mood = GrokBotState;
 export function captainMood(captain: CaptainOverview, asks: readonly AskView[]): Mood {
   const mine = pendingAsks(asks, captain.id);
   if (mine.some((ask) => ask.urgent)) return "alert";
-  if (mine.length > 0) return "notify";
+  if (mine.length > 0 || captain.waitingOn) return "notify";
   switch (captain.agentStatus) {
     case "running":
       return "working";
@@ -41,17 +41,35 @@ export const MOOD_LABELS: Record<Mood, string> = {
   listening: "Arrancando",
 };
 
+// What a Capitán that waits on Miguel says. A pending request keeps the agent "running", so these
+// replace "Trabajando": the Capitán is stopped until he answers.
+export const WAITING_LABELS = {
+  permission: "Pide permiso",
+  question: "Te pregunta algo",
+} as const;
+
 export interface Look {
   shape: string;
   color: string;
   state: Mood;
+  waiting: keyof typeof WAITING_LABELS | null;
 }
 
 export function lookFor(captain: CaptainOverview, asks: readonly AskView[]): Look {
-  return { ...avatarFor(captain), state: captainMood(captain, asks) };
+  return {
+    ...avatarFor(captain),
+    state: captainMood(captain, asks),
+    waiting: captain.waitingOn ?? null,
+  };
 }
 
-interface AvatarProps extends Look {
+// The mood's label. An urgent ask in the Buzón still outranks a request the Capitán waits on.
+export function lookLabel(look: Look) {
+  if (look.waiting && look.state !== "alert") return WAITING_LABELS[look.waiting];
+  return MOOD_LABELS[look.state];
+}
+
+interface AvatarProps extends Omit<Look, "waiting"> {
   size: number;
 }
 
