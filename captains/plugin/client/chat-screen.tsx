@@ -22,6 +22,7 @@ import { CaptainPanel } from "./captain-panel";
 import type { OpenScreen } from "./captains";
 import { ChatControls } from "./chat-controls";
 import { type ChatRow, clockTime } from "./chat-model";
+import { usePublishGestures } from "./character-gestures";
 import { CaptainAvatar, headerStatus, type Look, lookFor } from "./character";
 import type { Colors } from "./kit";
 import {
@@ -552,7 +553,14 @@ function Header({
   const { text, live, state } = headerStatus(look, waiting, running, crewNote, captain.domain);
   return (
     <View style={styles.header}>
-      <CaptainAvatar shape={look.shape} color={look.color} state={state} size={40} />
+      <CaptainAvatar
+        shape={look.shape}
+        color={look.color}
+        state={state}
+        size={40}
+        captainId={captain.id}
+        introOnOpen
+      />
       <View style={styles.headerText}>
         <Text style={styles.name} numberOfLines={1}>
           {shortName(captain.id)}
@@ -991,6 +999,7 @@ export function ChatScreen({
   const { colors } = theme;
   const styles = chatStyles(colors);
   const { data, error } = useOverview();
+  usePublishGestures(data);
   const captain = data?.captains.find((item) => item.id === params.id);
   const look = useMemo(
     () => (captain && data ? lookFor(captain, data.asks) : null),
