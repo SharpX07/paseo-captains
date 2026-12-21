@@ -64,8 +64,14 @@ command -v git >/dev/null || die "falta git en la máquina"
 { command -v gh >/dev/null && gh auth status >/dev/null 2>&1; } || die "falta gh con sesión iniciada en la máquina"
 [ -n "$IP" ] || IP=$(tailscale ip -4 2>/dev/null | head -1) || true
 [ -n "$IP" ] || die "no encontré la IP donde escuchar (tailscale ip -4): pasa --ip"
-[ -n "$ROOT" ] || ROOT=$HOME/harness-$NAME
 UNIT=captains-fleet-$NAME; HOME_DIR=$HOME/.paseo-fleet-$NAME
+# Without --root, keep the root of a previous install (settings first, then the daemon env).
+if [ -z "$ROOT" ]; then
+  ROOT=$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).values.root || ""); } catch {}' \
+    "$HOME_DIR/plugin-settings/captains.json" 2>/dev/null || true)
+  [ -n "$ROOT" ] || ROOT=$(sed -n 's/^CAPTAINS_ROOT=//p' "$HOME_DIR/daemon.env" 2>/dev/null | head -1)
+  [ -n "$ROOT" ] || ROOT=$HOME/harness-$NAME
+fi
 LISTEN=$IP:$PORT
 if ss -ltn | awk '{print $4}' | grep -qx "$LISTEN" && ! systemctl --user is-active -q "$UNIT"; then
   die "$LISTEN ya está en uso por otro proceso"
@@ -94,9 +100,13 @@ LOG=$HOME_DIR/daemon.log; LOG_FROM=$(stat -c %s "$LOG" 2>/dev/null || echo 0)  #
 systemctl --user is-active -q "$UNIT" </dev/null && WAS_ACTIVE=1 || WAS_ACTIVE=""
 mkdir -p "$HOME_DIR/plugin-settings" "$ROOT" "$HOME/.config/systemd/user"; chmod 700 "$HOME_DIR"
 # Plugins stay off until pluginsEnabled is set; merge, never replace, the daemon's config.
-CFG=$HOME_DIR/config.json HOME_DIR=$HOME_DIR ROOT=$ROOT ROOT_SET=${ROOT_SET:-} node -e '
+CFG=$HOME_DIR/config.json HOME_DIR=$HOME_DIR ROOT=$ROOT ROOT_SET=${ROOT_SET:-} NAME=$NAME node -e '
 const fs = require("fs");
-const read = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
+// A file that exists but does not parse is never replaced: stop and let a person look.
+const read = (f) => {
+  if (!fs.existsSync(f)) return null;
+  try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { console.error(f + " existe pero no es JSON válido (" + e.message + "): arréglalo o bórralo y repite"); process.exit(2); }
+};
 const write = (f, v) => { fs.writeFileSync(f + ".tmp", JSON.stringify(v, null, 2), { mode: 0o600 }); fs.renameSync(f + ".tmp", f); };
 const cfg = read(process.env.CFG) ?? { version: 1 };
 cfg.pluginsEnabled = true;
@@ -106,6 +116,7 @@ const file = process.env.HOME_DIR + "/plugin-settings/captains.json";
 const old = read(file)?.values ?? {};
 const initial = {
   root: process.env.ROOT,
+  fleet: { name: process.env.NAME },
   budget: { mode: "tokens", perCaptainPerDay: null, perDay: null, maxConcurrentAgents: 8 },
   wake: { mode: "native", batchSize: 3, windowMinutes: 10, heartbeatMinutes: 30 },
   roles: {
@@ -164,9 +175,10 @@ else
 fi
 # A line already in the log proves nothing: wait for the plugin to be running, and, when this run
 # started or changed anything, for a "ready at" written after LOG_FROM.
+ROOT_RE=$(printf %s "$ROOT" | sed 's/[][\.*^$+?(){}|\/]/\\&/g')
 ready() {
   plugins ls | awk '$1 == "captains" && $2 == "running" { ok = 1 } END { exit !ok }' || return 1
-  [ -z "$CHANGED$([ -z "$WAS_ACTIVE" ] && echo 1)" ] || tail -c +"$((LOG_FROM + 1))" "$LOG" 2>/dev/null | grep -q "ready at $ROOT"
+  [ -z "$CHANGED$([ -z "$WAS_ACTIVE" ] && echo 1)" ] || tail -c +"$((LOG_FROM + 1))" "$LOG" 2>/dev/null | grep -Eq "ready at $ROOT_RE(\"|\$)"
 }
 for _ in $(seq 60); do ready && break; sleep 1; done
 ready || { plugins ls >&2 || true; die "el plugin no quedó running con «ready at $ROOT» nuevo en $LOG"; }

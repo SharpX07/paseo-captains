@@ -7,6 +7,7 @@
 set -euo pipefail
 [ $# -ge 2 ] || { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 64; }
 SSH_HOST=$1; NAME=$2; PURGE=${3:-}
+[ $# -le 3 ] && [ -z "$PURGE" -o "$PURGE" = --purge-root ] || { echo "opción desconocida: ${3:-}" >&2; exit 64; }
 [[ $NAME =~ ^[a-z][a-z0-9-]{0,30}$ ]] || { echo "nombre inválido" >&2; exit 64; }
 # shellcheck disable=SC2086  # SSH_OPTS is a word list on purpose
 ssh -o BatchMode=yes ${SSH_OPTS:-} "$SSH_HOST" "bash -s -- '$NAME' '$PURGE'" <<'REMOTE'

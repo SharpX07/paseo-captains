@@ -3,7 +3,8 @@
 # a Paseo daemon of its own, separate from any Paseo the machine already runs,
 # registered on this daemon as a connected host with captains.station=true.
 #
-#   pc-host.sh <ssh-host> <tailnet-ip> "<repo urls>" [max-marineros]
+#   [FLEET=<fleet name>] pc-host.sh <ssh-host> <tailnet-ip> "<repo urls>" [max-marineros]
+# FLEET sets captains.fleet, which a fleet with fleet.name requires of its stations.
 #
 # The PC uses its own Claude Code and gh logins: nothing from this VM is copied there.
 # The daemon password stays in $CAPTAINS_STATE/pc/<ssh-host>/password (default ~/harness) and on the PC.
@@ -69,5 +70,5 @@ for id in $(paseo host ls --json | node -e 'let s="";process.stdin.on("data",d=>
   paseo host rm "$id" > /dev/null
 done
 paseo host add "tcp://$IP:$PORT?password=$(cat "$DIR/password")" --label "$SSH_HOST (PC)" \
-  --meta captains.station=true --meta "captains.root=$ROOT" --meta "captains.maxMarineros=$MAX" > /dev/null
+  --meta captains.station=true ${FLEET:+--meta "captains.fleet=$FLEET"} --meta "captains.root=$ROOT" --meta "captains.maxMarineros=$MAX" > /dev/null
 echo "$SSH_HOST registrado como estación"

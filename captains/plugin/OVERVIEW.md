@@ -103,7 +103,12 @@ captains/fleet/install.sh <ssh-host> <nombre> [--root RUTA] [--port PUERTO] [--i
   (`npm ci`) corre en el host al instalar. `PLUGIN_SOURCE` cambia la fuente (forks, pruebas).
   Los ajustes iniciales (raíz, presupuesto, despertar y roles) se escriben en
   `$PASEO_HOME/plugin-settings/captains.json`; si ya existía se conserva, salvo la raíz cuando se
-  pasa `--root` (por defecto `~/harness-<nombre>`).
+  pasa `--root`. Sin `--root`, una repetición conserva la raíz ya instalada (la de `captains.json`,
+  si no la de `daemon.env`); en la primera instalación es `~/harness-<nombre>`. Si `config.json` o
+  `captains.json` existen pero no son JSON válido, el instalador se detiene sin tocarlos.
+- **Flota:** los ajustes iniciales fijan `fleet.name=<nombre>`, así que (ver «Privacidad entre
+  flotas») las estaciones de esa flota tienen que declarar `captains.fleet=<nombre>`. Con
+  `pc-host.sh` se pasa con `FLEET=<nombre> captains/estacion/pc-host.sh ...`.
 - **Actualizar el ref:** si repites con otro `--plugin-ref`, el instalador lo compara con el
   revision de `plugin ls` y actualiza con `plugin update captains --ref REF --yes`. Si no puede,
   lo dice y sale con error; el plugin instalado no cambia.
@@ -112,7 +117,7 @@ captains/fleet/install.sh <ssh-host> <nombre> [--root RUTA] [--port PUERTO] [--i
 - **Variables:** `PASEO_VERSION` fija la versión del CLI (si no, la lee de `paseo --version`) y
   `SSH_OPTS` añade opciones a cada llamada ssh.
 - **Al terminar** imprime cómo agregar el host en la app, sin la contraseña.
-- **Desinstalar:** `captains/fleet/uninstall.sh <ssh-host> <nombre> [--purge-root]` borra el servicio y
+- **Desinstalar:** `captains/fleet/uninstall.sh <ssh-host> <nombre> [--purge-root]` (rechaza otras opciones) borra el servicio y
   el `PASEO_HOME`; la raíz queda salvo con `--purge-root`. Deja a propósito lo que comparte con
   otras flotas y con `pc-host.sh`: linger, el `credential.helper` global de git, los clones de
   `~/captains-repos` y las carpetas `paseo-cli-<versión>`.
