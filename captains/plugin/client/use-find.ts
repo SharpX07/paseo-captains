@@ -10,8 +10,7 @@ interface Row {
   text?: string;
 }
 
-// The find bar's state. The current match is held by row key, so earlier pages prepended above it
-// do not move it.
+// The find bar's state. The current match is held by row key, so pages prepended above don't move it.
 export function useFind(
   rows: readonly Row[],
   loadOlder: () => Promise<boolean>,
@@ -21,7 +20,6 @@ export function useFind(
   const [query, setQueryState] = useState("");
   const [currentKey, setCurrentKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const wantOlderThan = useRef<string | null>(null);
   const autoPages = useRef(0);
 
   const matches = useMemo(() => (open ? findMatches(rows, query) : []), [open, rows, query]);
@@ -51,23 +49,14 @@ export function useFind(
     readBack();
   }, [open, query, matches.length, busy, canLoadOlder, readBack]);
 
-  // After ↑ at the oldest match read a page back, move to the match just above it.
-  useEffect(() => {
-    const anchor = wantOlderThan.current;
-    if (!anchor || busy) return;
-    wantOlderThan.current = null;
-    const at = matches.indexOf(anchor);
-    if (at > 0) setCurrentKey(matches[at - 1] ?? anchor);
-  }, [matches, busy]);
-
   const older = useCallback(() => {
     if (index > 0) {
       setCurrentKey(matches[index - 1] ?? null);
       return;
     }
-    if (activeKey) wantOlderThan.current = activeKey;
+    // At the oldest match, ↑ reads a page back; the next ↑ moves into it.
     readBack();
-  }, [index, matches, activeKey, readBack]);
+  }, [index, matches, readBack]);
 
   const newer = useCallback(() => {
     if (index >= 0 && index < matches.length - 1) setCurrentKey(matches[index + 1] ?? null);

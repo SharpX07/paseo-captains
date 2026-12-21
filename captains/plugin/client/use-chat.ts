@@ -9,8 +9,7 @@ import { joinPages } from "./find-model";
 import { latestTasks } from "./task-model";
 
 const TAIL = 200;
-// Entries per earlier page, when find in chat reads back.
-const OLDER_PAGE = 200;
+const OLDER_PAGE = 200; // entries per earlier page, when find in chat reads back
 const NO_PERMISSIONS: ChatPermission[] = [];
 const POLL_MS = 8_000;
 const REFETCH_DELAY_MS = 200;
@@ -29,10 +28,7 @@ interface Page {
   hasOlder: boolean;
 }
 
-interface Cursor {
-  epoch: string;
-  seq: number;
-}
+type Cursor = NonNullable<Awaited<ReturnType<ChatRef["timeline"]["refetch"]>>["startCursor"]>;
 
 // Pages read before the tail, for find in chat. Empty until it asks for them.
 interface Older {
@@ -42,6 +38,7 @@ interface Older {
 }
 
 const NO_OLDER: Older = { entries: [], cursor: null, hasOlder: true };
+type ChatRef = ReturnType<ReturnType<typeof usePaseo>["agents"]["ref"]>;
 
 const TURN_START = new Set(["turn_started"]);
 const TURN_END = new Set(["turn_completed", "turn_failed", "turn_canceled"]);
@@ -185,11 +182,8 @@ export function useChat(agentId: string | null) {
 
   // The earlier pages stuck to the live tail; a gap between them drops the earlier pages.
   const joined = useMemo(() => joinPages(older.entries, page?.entries ?? []), [page, older]);
-  const gap = joined === null;
   const shown = useMemo(() => joined ?? page?.entries ?? [], [joined, page]);
-  useEffect(() => {
-    if (gap) setOlder(NO_OLDER);
-  }, [gap]);
+  useEffect(() => void (joined === null && setOlder(NO_OLDER)), [joined]);
   const canLoadOlder = older.entries.length > 0 ? older.hasOlder : (page?.hasOlder ?? false);
 
   const rows = useMemo(() => buildChat(shown, pending), [shown, pending]);

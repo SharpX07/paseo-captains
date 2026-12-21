@@ -120,31 +120,24 @@ export function FindBar({
         />
         {busy ? <ActivityIndicator size="small" color={colors.foregroundMuted} /> : null}
         {!busy && position ? <Text style={styles.position}>{position}</Text> : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Coincidencia anterior"
-          onPress={onOlder}
-          style={styles.button}
-        >
-          <Icon name="ChevronUp" size={16} color={colors.foregroundMuted} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Coincidencia siguiente"
-          onPress={onNewer}
-          style={styles.button}
-        >
-          <Icon name="ChevronDown" size={16} color={colors.foregroundMuted} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar la búsqueda"
-          onPress={onClose}
-          style={styles.button}
-        >
-          <Icon name="X" size={16} color={colors.foregroundMuted} />
-        </Pressable>
+        <FindButton colors={colors} icon="ChevronUp" label="Anterior" onPress={onOlder} />
+        <FindButton colors={colors} icon="ChevronDown" label="Siguiente" onPress={onNewer} />
+        <FindButton colors={colors} icon="X" label="Cerrar la búsqueda" onPress={onClose} />
       </View>
     </View>
+  );
+}
+
+function FindButton(props: { colors: Colors; icon: string; label: string; onPress: () => void }) {
+  const { colors, icon, label, onPress } = props;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={barStyles(colors).button}
+    >
+      <Icon name={icon} size={16} color={colors.foregroundMuted} />
+    </Pressable>
   );
 }

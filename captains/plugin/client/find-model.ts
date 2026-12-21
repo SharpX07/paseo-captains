@@ -32,16 +32,6 @@ export function findMatches(rows: readonly FindableRow[], query: string): string
   );
 }
 
-/**
- * The next match index. `older` moves toward index 0 and stops there (the caller loads earlier
- * pages); `newer` moves toward the end and stops at the newest.
- */
-export function stepMatch(index: number, total: number, direction: "older" | "newer"): number {
-  if (total === 0) return -1;
-  if (index < 0 || index >= total) return total - 1;
-  return direction === "older" ? Math.max(0, index - 1) : Math.min(total - 1, index + 1);
-}
-
 /** "3 de 7", counted from the oldest match; empty while nothing is typed. */
 export function findPosition(index: number, total: number, query: string): string {
   if (!query.trim()) return "";

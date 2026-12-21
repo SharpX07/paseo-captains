@@ -5,7 +5,6 @@ import {
   findPosition,
   foldText,
   joinPages,
-  stepMatch,
   // @ts-expect-error TS5097: node runs this file directly and needs the extension.
 } from "./find-model.ts";
 
@@ -16,22 +15,11 @@ const rows = [
   { kind: "message", key: "d", text: "nada" },
 ];
 
-test("foldText: case and accents fold", () => {
+test("findMatches: messages and markers, oldest first, without case or accents", () => {
   assert.equal(foldText("Acción ÑANDÚ"), "accion nandu");
-});
-
-test("findMatches: messages and markers, oldest first", () => {
   assert.deepEqual(findMatches(rows, "accion"), ["a", "c"]);
   assert.deepEqual(findMatches(rows, "  "), []);
   assert.deepEqual(findMatches(rows, "zzz"), []);
-});
-
-test("stepMatch: starts at the newest and stops at both ends", () => {
-  assert.equal(stepMatch(-1, 3, "older"), 2);
-  assert.equal(stepMatch(2, 3, "older"), 1);
-  assert.equal(stepMatch(0, 3, "older"), 0);
-  assert.equal(stepMatch(2, 3, "newer"), 2);
-  assert.equal(stepMatch(0, 0, "newer"), -1);
 });
 
 test("findPosition: counted from the oldest", () => {

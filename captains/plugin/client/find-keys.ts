@@ -1,16 +1,16 @@
 import { Platform } from "react-native";
 
-interface KeyTarget {
-  addEventListener(type: "keydown", listener: (event: FindKeyEvent) => void): void;
-  removeEventListener(type: "keydown", listener: (event: FindKeyEvent) => void): void;
-}
-
 interface FindKeyEvent {
   key: string;
   ctrlKey: boolean;
   metaKey: boolean;
   preventDefault(): void;
 }
+type Listener = (event: FindKeyEvent) => void;
+type KeyTarget = Record<
+  "addEventListener" | "removeEventListener",
+  (t: "keydown", l: Listener) => void
+>;
 
 /** ⌘F or Ctrl+F opens find in the open chat, on web and Electron, instead of the browser's. */
 export function listenForFindKey(onFind: () => void): () => void {
