@@ -60,7 +60,7 @@ const UNATTENDED_MODE: Record<string, string> = { claude: "bypassPermissions" };
 
 // Claude Code loads the user's own environment into every agent: plugins with their skills and
 // SessionStart hooks, claude.ai connectors and their deferred tools, user MCP servers. That is
-// 20 to 45K tokens of context no harness agent uses, written to the cache once per agent and
+// 18 to 40K tokens of context no harness agent uses, written to the cache once per agent and
 // reread on every call. Paseo asks Claude Code for the user, project and local settings sources;
 // a later --setting-sources wins, so this drops `user` and keeps the repo's CLAUDE.md and
 // settings. Credentials live outside settings, and Paseo's tools arrive through the SDK, so both
