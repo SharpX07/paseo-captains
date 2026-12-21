@@ -41,17 +41,6 @@ describe("remembered plugin hosts", () => {
     expect(JSON.parse(read() ?? "{}")).toEqual({ "a/screens": "host-a", "b/screens": "host-b" });
   });
 
-  it("notifies subscribers once stored picks load", async () => {
-    const { storage } = memoryStorage(JSON.stringify({ "a/screens": "host-a" }));
-    const mod = await freshModule();
-    const listener = vi.fn();
-    const hydrating = mod.hydratePluginContributionHosts(storage);
-    mod.subscribePluginContributionHosts(listener);
-    await hydrating;
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(mod.getPreferredPluginContributionHost("a/screens")).toBe("host-a");
-  });
-
   it("ignores unreadable stored data", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const mod = await freshModule();

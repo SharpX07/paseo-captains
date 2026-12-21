@@ -6,10 +6,7 @@ import { HostStatusDot } from "@/components/host-status-dot";
 import { useHostRuntimeConnectionStatus, useHosts } from "@/runtime/host-runtime";
 import { hostStatusLabelKey, isHostConnectionReachable } from "./catalog";
 
-/**
- * One host's copy of a sidebar view, under the host's label. A host the app cannot reach is dimmed
- * with its status and its view is not mounted, so nothing in it opens a workspace on a dead host.
- */
+/** One host's copy of a sidebar view. A host the app cannot reach is dimmed and its view is not mounted. */
 export function SidebarViewHostSection({
   serverId,
   children,

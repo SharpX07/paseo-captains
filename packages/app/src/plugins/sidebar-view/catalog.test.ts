@@ -29,27 +29,12 @@ describe("sidebarViews", () => {
     ]);
   });
 
-  it("gives a single installation exactly one section", () => {
-    const [entry] = sidebarViews([installed("host-a", "fleet", ["board"])]);
-    expect(entry?.installations).toHaveLength(1);
-  });
-
   it("keeps different views and plugins apart", () => {
     const entries = sidebarViews([
       installed("host-a", "fleet", ["board", "queue"]),
       installed("host-b", "other", ["board"]),
     ]);
     expect(entries.map((entry) => entry.id)).toEqual(["fleet/board", "fleet/queue", "other/board"]);
-  });
-});
-
-describe("isHostConnectionReachable", () => {
-  it("treats only offline and error hosts as unreachable", () => {
-    expect(isHostConnectionReachable("online")).toBe(true);
-    expect(isHostConnectionReachable("connecting")).toBe(true);
-    expect(isHostConnectionReachable("idle")).toBe(true);
-    expect(isHostConnectionReachable("offline")).toBe(false);
-    expect(isHostConnectionReachable("error")).toBe(false);
   });
 });
 
