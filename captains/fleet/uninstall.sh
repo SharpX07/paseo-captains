@@ -11,6 +11,7 @@ SSH_HOST=$1; NAME=$2; PURGE=${3:-}
 # shellcheck disable=SC2086  # SSH_OPTS is a word list on purpose
 ssh -o BatchMode=yes ${SSH_OPTS:-} "$SSH_HOST" "bash -s -- '$NAME' '$PURGE'" <<'REMOTE'
 set -euo pipefail
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}  # systemctl --user needs it without a login session
 NAME=$1; PURGE=$2; UNIT=captains-fleet-$NAME; HOME_DIR=$HOME/.paseo-fleet-$NAME
 ROOT=$(sed -n 's/^CAPTAINS_ROOT=//p' "$HOME_DIR/daemon.env" 2>/dev/null || true)
 systemctl --user disable --now "$UNIT.service" 2>/dev/null </dev/null || true

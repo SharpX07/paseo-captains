@@ -32,6 +32,8 @@ done
 # The AppImage CLI prints log lines on stdout: take the last semver-looking token.
 VERSION=${PASEO_VERSION:-$(paseo --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?' | tail -1)}
 [ -n "$VERSION" ] || { echo "no pude leer la versión de paseo: define PASEO_VERSION" >&2; exit 2; }
+# Where the plugin comes from; override only to test a fork or a local clone.
+PLUGIN_SOURCE=${PLUGIN_SOURCE:-git:SharpX07/paseo-captains:captains/plugin}
 # The pin: the commit of this checkout unless told otherwise. It must exist on the remote.
 [ -n "$PLUGIN_REF" ] || PLUGIN_REF=$(git -C "$(dirname "$0")" rev-parse HEAD 2>/dev/null) ||
   { echo "pasa --plugin-ref: no hay checkout git del que sacar un ref" >&2; exit 64; }
@@ -47,7 +49,8 @@ DIR=${CAPTAINS_STATE:-$HOME/harness}/fleet/$NAME; mkdir -p "$DIR"; chmod 700 "$D
 { cat "$DIR/password"; cat <<'REMOTE'
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"  # ssh runs non-interactive: node and claude may live here
-VERSION=$1; NAME=$2; PORT=$3; IP=$4; ROOT=$5; REPOS=$6; PLUGIN_REF=$7; PASSWORD=$CAPTAINS_PW; unset CAPTAINS_PW
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}  # systemctl --user needs it without a login session
+VERSION=$1; NAME=$2; PORT=$3; IP=$4; ROOT=$5; REPOS=$6; PLUGIN_REF=$7; SOURCE=$8; PASSWORD=$CAPTAINS_PW; unset CAPTAINS_PW
 die() { echo "$*" >&2; exit 2; }
 command -v node >/dev/null || die "falta node (>=22.16) en la máquina"
 node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=16)?0:1)' ||
@@ -139,13 +142,13 @@ ss -ltn | awk '{print $4}' | grep -qx "$LISTEN" || { journalctl --user -u "$UNIT
 # The CLI reaches the daemon through its home (local IPC): no password on any command line.
 plugins() { PASEO_HOME=$HOME_DIR "$PASEO" plugin "$@" --home "$HOME_DIR" 2>&1 </dev/null; }
 if ! plugins ls | grep -qw captains; then
-  plugins install git:SharpX07/paseo-captains:captains/plugin --ref "$PLUGIN_REF" --id captains
+  plugins install "$SOURCE" --ref "$PLUGIN_REF" --id captains
 fi
 for _ in $(seq 60); do grep -q "ready at $ROOT" "$HOME_DIR/daemon.log" 2>/dev/null && break; sleep 1; done
 grep -q "ready at $ROOT" "$HOME_DIR/daemon.log" 2>/dev/null || { plugins ls >&2 || true; die "el plugin no dijo «ready at $ROOT» en $HOME_DIR/daemon.log"; }
 echo "FLEET_OK listen=$LISTEN root=$ROOT home=$HOME_DIR"
 REMOTE
-} | ssh -o BatchMode=yes ${SSH_OPTS:-} "$SSH_HOST" "IFS= read -r CAPTAINS_PW; export CAPTAINS_PW ROOT_SET='${ROOT:+1}'; exec bash -s -- '$VERSION' '$NAME' '$PORT' '$IP' '$ROOT' '$REPOS' '$PLUGIN_REF'" | tee "$DIR/setup.log"
+} | ssh -o BatchMode=yes ${SSH_OPTS:-} "$SSH_HOST" "IFS= read -r CAPTAINS_PW; export CAPTAINS_PW ROOT_SET='${ROOT:+1}'; exec bash -s -- '$VERSION' '$NAME' '$PORT' '$IP' '$ROOT' '$REPOS' '$PLUGIN_REF' '$PLUGIN_SOURCE'" | tee "$DIR/setup.log"
 
 LISTEN=$(sed -n 's/^FLEET_OK listen=\([^ ]*\).*/\1/p' "$DIR/setup.log" | tail -1)
 [ -n "$LISTEN" ] || { echo "la instalación no terminó: revisa arriba" >&2; exit 3; }

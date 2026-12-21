@@ -69,7 +69,7 @@ decide desde el Buzón y es el único que ordena un merge.
 
 ## Datos en disco
 
-Bajo la raíz configurada (por defecto `/var/harness`):
+Bajo la raíz configurada (por defecto `$CAPTAINS_ROOT` o `~/harness`):
 
 | Carpeta                | Qué es                                                                  |
 | ---------------------- | ----------------------------------------------------------------------- |
@@ -81,6 +81,34 @@ Bajo la raíz configurada (por defecto `/var/harness`):
 El plugin mantiene tres perfiles de proveedor en la configuración del daemon y el del Marinero en
 cada estación. Usa `gh`, con la
 sesión de la máquina, para leer PRs, comentar la guía y mergear.
+
+## Instalar una flota
+
+Una flota es un harness completo en un host: daemon de Paseo propio, este plugin, Bitácora, Bodega,
+sqlite y credenciales propias. `captains/fleet/install.sh` la instala por SSH y se puede repetir:
+
+```bash
+captains/fleet/install.sh <ssh-host> <nombre> [--root RUTA] [--port PUERTO] [--ip IP] \
+  [--repos "dueño/repo ..."] [--plugin-ref REF]
+```
+
+- **Requisitos en el host:** node >=22.16, git, y `claude` y `gh` con sesión iniciada. Si falta algo,
+  se detiene con un mensaje. Las credenciales son las del host; no se copia ninguna.
+- **Daemon:** unidad de usuario `captains-fleet-<nombre>` con linger, `PASEO_HOME=~/.paseo-fleet-<nombre>`
+  y `pluginsEnabled`. Escucha solo en una IP y el puerto (por defecto 6790): `--ip`, o la de tailnet
+  del host, o loopback si el host SSH es `localhost`. La contraseña (modo 600) se crea en
+  `$CAPTAINS_STATE/fleet/<nombre>/password` (por defecto `~/harness`) y viaja por stdin.
+- **Plugin:** `git:SharpX07/paseo-captains:captains/plugin` fijado a `--plugin-ref` (por defecto el
+  commit de este checkout, que debe estar en GitHub). `paseo-plugin.json` debe declarar
+  `"build": [["npm", "ci"]]`, o el daemon no puede compilar el cliente del plugin.
+  Los ajustes iniciales (raíz, presupuesto, despertar y roles) se escriben en
+  `$PASEO_HOME/plugin-settings/captains.json`; si ya existía se conserva, salvo la raíz cuando se
+  pasa `--root` (por defecto `~/harness-<nombre>`).
+- **Al terminar** imprime cómo agregar el host en la app, sin la contraseña.
+- **Desinstalar:** `captains/fleet/uninstall.sh <ssh-host> <nombre> [--purge-root]` borra el servicio y
+  el `PASEO_HOME`; la raíz queda salvo con `--purge-root`.
+
+Los scripts de `captains/estacion` usan `CAPTAINS_STATE` (por defecto `~/harness`) y `uname -m`.
 
 ## Créditos
 
