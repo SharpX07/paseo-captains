@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captainsSettings } from "../shared/settings";
-import type { PaseoApi } from "./crew";
-import { ensureProfiles, ensureStationProfile, PROFILE_IDS, providerFor } from "./profiles";
+// Run with: node --experimental-transform-types --import ./tests/resolve-ts.mjs --test server/profiles.test.ts
+// (from captains/plugin).
+// @ts-expect-error TS5097: node runs this file directly and needs the extension.
+import { captainsSettings } from "../shared/settings.ts";
+import type { PaseoApi } from "./crew.ts";
+// @ts-expect-error TS5097: node runs this file directly and needs the extension.
+import { ensureProfiles, ensureStationProfile, PROFILE_IDS, providerFor } from "./profiles.ts";
 
 interface Profile {
   extends: string;
