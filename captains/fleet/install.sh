@@ -5,6 +5,9 @@
 #   install.sh <ssh-host> <name> [--root PATH] [--port PORT] [--ip IP] [--repos "owner/repo ..."]
 #                                [--repo-dir PATH] [--plugin-ref REF]
 #
+# --root and --repo-dir must be absolute paths on the host (start with /): a "~" or a relative path
+# would be expanded by the local shell, with this machine's home and not the host's.
+#
 # Idempotent: a second run keeps the password, the settings and the running daemon, and restarts
 # the service only when its unit or environment changed. The machine uses its own Claude Code and
 # gh logins. The daemon password is created once in $CAPTAINS_STATE/fleet/<name>/password (default
@@ -38,6 +41,9 @@ PLUGIN_SOURCE=${PLUGIN_SOURCE:-git:SharpX07/paseo-captains:captains/plugin}
 # The pin: the commit of this checkout unless told otherwise. It must exist on the remote.
 [ -n "$PLUGIN_REF" ] || PLUGIN_REF=$(git -C "$(dirname "$0")" rev-parse HEAD 2>/dev/null) ||
   { echo "pasa --plugin-ref: no hay checkout git del que sacar un ref" >&2; exit 64; }
+for pair in --root:"$ROOT" --repo-dir:"$REPO_DIR"; do
+  [[ -z ${pair#*:} || ${pair#*:} == /* ]] || { echo "${pair%%:*} debe ser una ruta absoluta del host (empieza por /), no «${pair#*:}»: «~» y las rutas relativas no valen" >&2; exit 64; }
+done
 # These values go inside single quotes on the remote command line: refuse anything but plain characters.
 for pair in NAME:"$NAME" PORT:"$PORT" IP:"$IP" ROOT:"$ROOT" REPOS:"$REPOS" REPO_DIR:"$REPO_DIR" PLUGIN_REF:"$PLUGIN_REF" PLUGIN_SOURCE:"$PLUGIN_SOURCE"; do
   [[ ${pair#*:} =~ ^[A-Za-z0-9._/:@+=,\ -]*$ ]] || { echo "${pair%%:*} tiene caracteres no permitidos (comillas u otros): solo letras, dígitos y . _ / : @ + = , - espacio" >&2; exit 64; }
