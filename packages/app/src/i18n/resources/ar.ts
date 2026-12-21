@@ -1417,6 +1417,8 @@ export const ar: TranslationResources = {
       agentUnavailable: "لم يعد الوكيل متاحًا",
       terminalUnavailable: "لم تعد الطرفية متاحة",
       projectUnavailable: "لم يعد المشروع متاحًا",
+      hostOffline: "غير متصل",
+      hostConnecting: "جارٍ الاتصال",
     },
     statusGroupAccessibility: "مجموعة {{label}}",
     heartbeatCount_zero: "النبضات الدورية: {{count}}",

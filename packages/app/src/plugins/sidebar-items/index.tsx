@@ -44,6 +44,7 @@ import {
   type SidebarItemPresentation,
 } from "./frame";
 import { LegacyPluginSidebarRow } from "./legacy";
+import { DimWhenUnreachable, useHostReachability } from "./reachability";
 import { resolvePluginPlatform } from "../platform";
 
 export { SidebarRow, SidebarSeparator } from "./kit";
@@ -93,11 +94,18 @@ function PluginSidebarItemHost({
   theme,
 }: PluginSidebarItemHostProps & { theme: PluginTheme }) {
   const pathname = usePathname();
+  const serverIds = useMemo(
+    () => (group.kind === "footer" ? [group.target] : group.targets).map(targetServerId),
+    [group],
+  );
+  const isHostReachable = useHostReachability(serverIds);
   const target =
     group.kind === "footer"
       ? group.target
       : selectPluginSidebarTarget(group, hostIdFromPathname(pathname));
-  return (
+  // With one installation nothing changes: the row is never dimmed.
+  const unreachable = serverIds.length > 1 && !isHostReachable(target.plugin.serverId);
+  const content = (
     <PluginSidebarItemTargetHost
       key={`${target.plugin.serverId}:${target.item.id}`}
       target={target}
@@ -108,6 +116,12 @@ function PluginSidebarItemHost({
       theme={theme}
     />
   );
+  // The chosen host is down: show the row dimmed and inert rather than opening a dead host.
+  return <DimWhenUnreachable unreachable={unreachable}>{content}</DimWhenUnreachable>;
+}
+
+function targetServerId(target: PluginSidebarTarget): string {
+  return target.plugin.serverId;
 }
 
 function PluginSidebarItemTargetHost({

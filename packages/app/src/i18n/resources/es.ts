@@ -1442,6 +1442,8 @@ export const es: TranslationResources = {
       agentUnavailable: "El agente ya no está disponible",
       terminalUnavailable: "La terminal ya no está disponible",
       projectUnavailable: "El proyecto ya no está disponible",
+      hostOffline: "Sin conexión",
+      hostConnecting: "Conectando",
     },
     statusGroupAccessibility: "Grupo {{label}}",
     heartbeatCount_one: "{{count}} latido",

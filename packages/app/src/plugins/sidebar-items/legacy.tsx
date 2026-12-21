@@ -1,11 +1,12 @@
 import { router, usePathname } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
 import { usePanelStore } from "@/stores/panel-store";
 import { rememberPluginContributionHost } from "../contribution-host";
 import { pluginIconComponent } from "../icons";
 import { buildPluginSurfaceRoute, hostIdFromPathname } from "../routes";
 import { selectPluginSidebarTarget, type PluginSidebarGroup } from "../sidebar-groups";
+import { DimWhenUnreachable, useHostReachability } from "./reachability";
 
 // COMPAT(pluginSidebarAliases): added in v0.11.0, remove after 2027-03-29
 /**
@@ -21,7 +22,14 @@ export function LegacyPluginSidebarRow({
 }) {
   const pathname = usePathname();
   const identity = { kind: "sidebar", id: group.contributionId } as const;
+  const serverIds = useMemo(
+    () => group.targets.map((candidate) => candidate.plugin.serverId),
+    [group.targets],
+  );
+  const isHostReachable = useHostReachability(serverIds);
   const target = selectPluginSidebarTarget(group, hostIdFromPathname(pathname));
+  // With one installation nothing changes: the row is never dimmed.
+  const unreachable = serverIds.length > 1 && !isHostReachable(target.plugin.serverId);
   const route = buildPluginSurfaceRoute(target.plugin.serverId, group.pluginId, identity);
   const isActive = group.targets.some(
     (candidate) =>
@@ -33,7 +41,7 @@ export function LegacyPluginSidebarRow({
     usePanelStore.getState().showMobileAgent();
     router.push(route);
   }, [group.key, onBeforeNavigate, route, target.plugin.serverId]);
-  return (
+  const row = (
     <SidebarHeaderRow
       icon={pluginIconComponent(group.icon)}
       label={group.title}
@@ -43,4 +51,6 @@ export function LegacyPluginSidebarRow({
       variant="compact"
     />
   );
+  // The chosen host is down: dimmed and inert rather than opening a dead host.
+  return <DimWhenUnreachable unreachable={unreachable}>{row}</DimWhenUnreachable>;
 }

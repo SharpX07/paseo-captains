@@ -1432,6 +1432,8 @@ export const ptBR: TranslationResources = {
       agentUnavailable: "O agente não está mais disponível",
       terminalUnavailable: "O terminal não está mais disponível",
       projectUnavailable: "O projeto não está mais disponível",
+      hostOffline: "Offline",
+      hostConnecting: "Conectando",
     },
     statusGroupAccessibility: "Grupo {{label}}",
     heartbeatCount_one: "{{count}} batimento",

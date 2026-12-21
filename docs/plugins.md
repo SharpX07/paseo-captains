@@ -454,9 +454,25 @@ Persistence runs after catalog reconstruction without delaying installation. One
 time; while storage is busy, only the newest pending catalog is kept. A failed write leaves the
 in-memory bundles usable, and a later catalog retries persistence.
 
-When the same plugin contribution exists on multiple hosts, Paseo shows it once in the sidebar and
+When the same plugin contribution exists on multiple hosts, Paseo shows a sidebar item once and
 adds a host picker to the screen header. The selected host supplies the bundle, RPC transport, and
 query cache. Explicit SDK targets follow the [host API contract](../public-docs/reference/plugins.md#discover-hosts-and-target-another-host).
+
+How the sidebar handles several hosts:
+
+- **A sidebar view is one entry with one section per host.** The selection stores
+  `pluginId/viewId`, not a host. With more than one installation the sidebar draws a section per host
+  under its label.
+- **The pick persists.** `contribution-host.ts` keeps the remembered host per contribution in
+  AsyncStorage (`plugin.contribution-hosts`) and loads it when the first sidebar subscribes. A pick
+  made before the load finishes wins over the stored one. If the read fails, the next pick
+  overwrites what was stored.
+- **A down host is dimmed.** With several hosts, a row whose host is `offline` or `error` is dimmed
+  and ignores presses; a view section shows the host's status and does not mount the view. A host
+  that is `connecting` is not dimmed. A contribution on one host never changes.
+- **Known limits.** A host that is down at app start shows nothing, because the app keeps no catalog
+  of its plugins across sessions. Footer items do not follow the per-host layout: `sidebar-nav` picks
+  their host.
 
 Workspace panels, Command Center items, actions, keybindings, and client slash commands are client contributions. The
 daemon transports their compiled bundle without interpreting placement or callbacks. Panel props

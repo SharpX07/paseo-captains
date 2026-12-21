@@ -1412,6 +1412,8 @@ export const ko: TranslationResources = {
       agentUnavailable: "에이전트를 더 이상 사용할 수 없습니다",
       terminalUnavailable: "터미널을 더 이상 사용할 수 없습니다",
       projectUnavailable: "프로젝트를 더 이상 사용할 수 없습니다",
+      hostOffline: "오프라인",
+      hostConnecting: "연결 중",
     },
     statusGroupAccessibility: "{{label}} 그룹",
     heartbeatCount_one: "하트비트 {{count}}개",

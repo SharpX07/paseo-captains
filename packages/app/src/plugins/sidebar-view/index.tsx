@@ -27,7 +27,8 @@ import { resolvePluginPlatform } from "../platform";
 import { pluginRegistry, useInstalledPlugins } from "../registry";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { toPluginTheme } from "../theme";
-import { hasLoadingPluginCatalog, sidebarViews, type SidebarViewEntry } from "./catalog";
+import { hasLoadingPluginCatalog, sidebarViews, type SidebarViewInstallation } from "./catalog";
+import { SidebarViewHostSection } from "./host-section";
 import { useSidebarViewSelection } from "./selection";
 
 const source = createPluginClientStateSource();
@@ -125,16 +126,28 @@ export function SidebarViewSlot({
     ),
     [restoreDefault, pending, error, t],
   );
+  const installationView = (installation: SidebarViewInstallation) => (
+    <SurfaceErrorBoundary
+      installation={installation.plugin}
+      Surface={installation.view.Component}
+      renderError={renderError}
+    >
+      <ThemedSidebarView installation={installation} dismiss={dismiss} uniProps={themeMapping} />
+    </SurfaceErrorBoundary>
+  );
   const view = entry ? (
     <View style={contentStyle} testID="plugin-sidebar-view">
       <View style={styles.content}>
-        <SurfaceErrorBoundary
-          installation={entry.plugin}
-          Surface={entry.view.Component}
-          renderError={renderError}
-        >
-          <ThemedSidebarView entry={entry} dismiss={dismiss} uniProps={themeMapping} />
-        </SurfaceErrorBoundary>
+        {entry.installations.length > 1
+          ? entry.installations.map((installation) => (
+              <SidebarViewHostSection
+                key={installation.plugin.serverId}
+                serverId={installation.plugin.serverId}
+              >
+                {installationView(installation)}
+              </SidebarViewHostSection>
+            ))
+          : installationView(entry.installations[0])}
       </View>
     </View>
   ) : null;
@@ -152,11 +165,11 @@ export function SidebarViewSlot({
 }
 
 function SidebarView({
-  entry,
+  installation,
   dismiss,
   theme,
 }: {
-  entry: SidebarViewEntry;
+  installation: SidebarViewInstallation;
   dismiss(): void;
   theme: PluginTheme;
 }) {
@@ -173,8 +186,8 @@ function SidebarView({
   const activeAgent =
     selection && focusedAgentId ? entityRefs.agent(selection.serverId, focusedAgentId) : null;
   const environment = useMemo(
-    () => ({ installation: entry.plugin, state: source, toast }),
-    [entry.plugin, toast],
+    () => ({ installation: installation.plugin, state: source, toast }),
+    [installation.plugin, toast],
   );
   const navigation = useMemo<PluginSidebarViewProps["navigation"]>(
     () => ({
@@ -234,12 +247,12 @@ function SidebarView({
   );
   const occurrenceContext = useMemo(
     () => ({
-      occurrenceKey: `plugin-sidebar-view:${entry.plugin.serverId}:${entry.plugin.id}:${entry.view.id}`,
+      occurrenceKey: `plugin-sidebar-view:${installation.plugin.serverId}:${installation.plugin.id}:${installation.view.id}`,
       ephemeral: true,
     }),
-    [entry.plugin.id, entry.plugin.serverId, entry.view.id],
+    [installation.plugin.id, installation.plugin.serverId, installation.view.id],
   );
-  const Component = entry.view.Component;
+  const Component = installation.view.Component;
   return (
     <PluginEnvironmentProvider environment={environment}>
       <MarkdownOccurrenceContext.Provider value={occurrenceContext}>
