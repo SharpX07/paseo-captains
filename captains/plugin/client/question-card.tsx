@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Colors } from "./kit";
 import type { ChatPermission, PermissionResponse } from "./permission-types";
 import {
-  allAnswered,
   buildAnswers,
   isAnswered,
   type OtherTexts,
@@ -14,24 +13,11 @@ import {
   takesText,
 } from "./question-model";
 
-// The AskUserQuestion form, one question at a time with a chip per question. It replicates
-// Paseo's packages/app/src/components/question-form-card.tsx and answers through the same
-// `respondToPermission` call: `allow` with the original input plus `answers`, or `deny`.
+// The AskUserQuestion form, one question at a time. It replicates Paseo's
+// packages/app/src/components/question-form-card.tsx and answers through the same
+// `respondToPermission` call: `allow` with the input plus `answers`, or `deny`.
 
-// The permission card's indent: the avatar column plus its gap.
-const INDENT = 38;
-
-const sheets = new WeakMap<Colors, ReturnType<typeof buildStyles>>();
-function stylesFor(colors: Colors) {
-  let sheet = sheets.get(colors);
-  if (!sheet) {
-    sheet = buildStyles(colors);
-    sheets.set(colors, sheet);
-  }
-  return sheet;
-}
-
-type Styles = ReturnType<typeof stylesFor>;
+type Styles = ReturnType<typeof buildStyles>;
 
 const CHECKED = { checked: true };
 const UNCHECKED = { checked: false };
@@ -77,7 +63,7 @@ interface FormProps {
 }
 
 function QuestionForm({ colors, permission, questions, onRespond }: FormProps) {
-  const styles = stylesFor(colors);
+  const styles = useMemo(() => buildStyles(colors), [colors]);
   const [active, setActive] = useState(0);
   const [selections, setSelections] = useState<Selections>({});
   const [others, setOthers] = useState<OtherTexts>({});
@@ -86,8 +72,9 @@ function QuestionForm({ colors, permission, questions, onRespond }: FormProps) {
   const question = questions[Math.min(active, questions.length - 1)];
   const index = questions.indexOf(question);
   const last = index === questions.length - 1;
-  const done = allAnswered(questions, selections, others);
-  const ready = last ? done : isAnswered(question, index, selections, others);
+  const ready = last
+    ? questions.every((item, at) => isAnswered(item, at, selections, others))
+    : isAnswered(question, index, selections, others);
 
   const toggle = useCallback(
     (option: number) => {
@@ -132,12 +119,11 @@ function QuestionForm({ colors, permission, questions, onRespond }: FormProps) {
     else setActive(index + 1);
   }, [ready, sending, last, send, answers, index]);
   const back = useCallback(() => setActive(index - 1), [index]);
-  const dismiss = useCallback(() => {
-    if (sending) return;
-    send({ behavior: "deny", message: "Dismissed by user" });
-  }, [sending, send]);
+  const dismiss = useCallback(
+    () => send({ behavior: "deny", message: "Dismissed by user" }),
+    [send],
+  );
 
-  const showText = takesText(question);
   const blocked = sending || !ready;
   return (
     <View style={styles.card}>
@@ -159,7 +145,7 @@ function QuestionForm({ colors, permission, questions, onRespond }: FormProps) {
           onToggle={toggle}
         />
       ))}
-      {showText ? (
+      {takesText(question) ? (
         <TextInput
           accessibilityLabel={question.question}
           value={others[index] ?? ""}
@@ -245,7 +231,7 @@ function buildStyles(c: Colors) {
   return StyleSheet.create({
     card: {
       marginTop: 14,
-      marginLeft: INDENT,
+      marginLeft: 38, // the avatar column plus its gap
       padding: 14,
       gap: 10,
       borderRadius: 16,
