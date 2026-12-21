@@ -92,9 +92,9 @@ sus skills y hooks, servidores MCP del usuario) y los conectores de claude.ai. E
 tokens por agente que ninguno usa. Las credenciales de Claude Code y las herramientas de Paseo no
 dependen de esos ajustes y se conservan; el `env` de `~/.claude/settings.json` no llega.
 
-- **Capitán.** Compacta contra una ventana de `roles.capitan.autoCompactTokens` (140 mil por
-  defecto; `null` deja la del modelo). Claude Code compacta unos 33 mil antes y no acepta menos de
-  100 mil.
+- **Capitán.** Trabaja con una ventana de contexto de `roles.capitan.contextWindowTokens` (170 mil
+  por defecto; `null` deja la del modelo). Claude Code compacta 33 mil por debajo de la ventana, así
+  que compacta cerca de 137 mil en vez de cerca de 367 mil. No acepta ventanas de menos de 100 mil.
 - **Inspector.** Escribe la caché a 5 minutos, que cuesta la mitad que la de 1 hora: su agente vive
   de 1 a 3 minutos.
 
