@@ -203,6 +203,54 @@ PASEO_PROFILE_BUILD=1 npm run android:production
 Those markers emit only while a system trace records `sh.paseo` (`perfetto -a sh.paseo ...`);
 they do not produce Downloads files.
 
+## Fork test builds
+
+`.github/workflows/captains-builds.yml` builds the fork on GitHub runners: an ARM64 APK and an x64
+AppImage. Push a tag to run it:
+
+```bash
+git tag captains-build-$(git rev-parse --short HEAD) && git push origin captains-build-$(git rev-parse --short HEAD)
+```
+
+Add `-2`, `-3`… for a rebuild of the same commit. `workflow_dispatch` only appears once the file is
+on the fork's default branch. Download `paseo-captains-<sha>-arm64.apk` and
+`Paseo-captains-<sha>-x86_64.AppImage` from the run's artifacts; the run summary lists the APK's
+package id, name, version and signer.
+
+**APK.** It runs `npm run build:apk:arm64` with `PASEO_ANDROID_NIGHTLY=1`, so it is the Nightly
+variant: `sh.paseo.nightly`, named "Paseo Nightly", installed beside the official `sh.paseo`.
+`APP_VARIANT=nightly` does nothing; `app.config.js` only knows `production` and `development`. The
+Nightly variant needs a `PASEO_NIGHTLY_VERSION` of the form `X.Y.Z-nightly.YYYYMMDD.N`; the workflow
+sets `N` to the UTC quarter-hour, so a later build installs over an earlier one.
+
+`assembleRelease` signs with the Expo prebuild template's debug keystore (`CN=Android Debug`). Any
+fork build installs over another, but not over an EAS-signed Paseo Nightly: uninstall that first.
+
+The runner has no `google-services` file, so `resolveSecretFile` returns nothing and the APK has no
+Firebase config. The app runs; remote push does not. `getExpoPushTokenAsync` fails without FCM, so
+the phone never registers a push token with the daemon. Notifications shown while the app is open
+still work.
+
+**AppImage.** Same `appId` (`sh.paseo.desktop`) and product name as the official app, so they share
+`~/.config/Paseo` and the single-instance lock: with the official app open, launching the AppImage
+focuses the official window and exits. Close the official app first.
+
+On start the app uses the daemon in `PASEO_HOME` (default `~/.paseo`, port 6767) through
+`startDaemon` in `packages/desktop/src/daemon/daemon-manager.ts`:
+
+- No daemon running: it starts one with its own bundled server.
+- A daemon started outside the desktop app (`paseo daemon start`, `npm run dev`): it reuses it.
+- A daemon the official desktop app started, at another version: it stops it, with its agents and
+  terminals, and starts its own. The AppImage reports the fork's `packages/desktop` version, which
+  rarely matches the official one.
+
+To keep the official daemon untouched, launch with its own home and port:
+`PASEO_HOME=~/.paseo-captains-test PASEO_LISTEN=127.0.0.1:6768 ./Paseo-captains-*.AppImage`. The
+"Manage built-in daemon" setting also stops the takeover, but it lives in the shared
+`~/.config/Paseo`, so turning it off affects the official app too. The AppImage still checks the official
+`getpaseo/paseo` releases for updates, and installing one replaces the fork build with the official
+app.
+
 ## Running on an emulator against a worktree daemon
 
 `npm run android` builds and installs the dev client, but two connections have to reach your Mac from inside the emulator — Metro (the JS bundle) and the Paseo daemon — and **the emulator does not share the host's loopback**: `localhost` inside the emulator is the emulator itself. Reach the host at `10.0.2.2` (the standard AVD's host alias) for both:

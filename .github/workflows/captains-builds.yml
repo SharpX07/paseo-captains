@@ -1,0 +1,146 @@
+# Test builds of the fork: an ARM64 APK that installs beside the official app and an
+# x64 AppImage. Push a `captains-build-*` tag to run it; workflow_dispatch only works
+# once this file is on the default branch. See docs/android.md#fork-test-builds.
+name: Captains Builds
+
+on:
+  push:
+    tags:
+      - "captains-build-*"
+  workflow_dispatch:
+
+concurrency:
+  group: captains-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
+jobs:
+  apk-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Resolve build names
+        run: |
+          short_sha="$(git rev-parse --short HEAD)"
+          app_version="$(node -p 'require("./packages/app/package.json").version.split("-")[0]')"
+          # Android Nightly versions are X.Y.Z-nightly.YYYYMMDD.N (1 <= N <= 99). N is the
+          # quarter-hour of the UTC day, so a later build always upgrades an earlier one.
+          slot=$(( 10#$(date -u +%H) * 4 + 10#$(date -u +%M) / 15 + 1 ))
+          {
+            echo "SHORT_SHA=$short_sha"
+            echo "PASEO_NIGHTLY_VERSION=${app_version}-nightly.$(date -u +%Y%m%d).${slot}"
+            echo "PASEO_NIGHTLY_COMMIT=$GITHUB_SHA"
+          } >> "$GITHUB_ENV"
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/node_modules/@angular /usr/local/.ghcup
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: node scripts/npm-retry.mjs ci
+
+      - name: Build ARM64 APK
+        # PASEO_ANDROID_NIGHTLY selects the side-by-side variant in packages/app/app.config.js.
+        # No google-services file is present, so the build carries no Firebase config.
+        run: npm run build:apk:arm64
+        env:
+          PASEO_ANDROID_NIGHTLY: "1"
+
+      - name: Inspect APK
+        run: |
+          apk="artifacts/paseo-captains-${SHORT_SHA}-arm64.apk"
+          mv artifacts/paseo-dogfood-arm64.apk "$apk"
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          badging="$("$build_tools/aapt2" dump badging "$apk")"
+          package_id="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$badging")"
+          label="$(sed -n "s/^application-label:'\(.*\)'$/\1/p" <<<"$badging")"
+          version="$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<<"$badging")"
+          echo "Package id: $package_id"
+          echo "Visible name: $label"
+          echo "Version: $version"
+          echo "Signing certificate:"
+          "$build_tools/apksigner" verify --print-certs "$apk"
+          if [[ "$package_id" == "sh.paseo" || -z "$package_id" ]]; then
+            echo "::error::APK package id is '$package_id'; it must not replace the official sh.paseo app."
+            exit 1
+          fi
+          {
+            echo "### APK"
+            echo "- File: \`$(basename "$apk")\` ($(du -h "$apk" | cut -f1))"
+            echo "- Package id: \`$package_id\`"
+            echo "- Visible name: $label"
+            echo "- Version: \`$version\`"
+            echo "- Signer: \`$("$build_tools/apksigner" verify --print-certs "$apk" | grep -m1 'certificate DN')\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "APK_PATH=$apk" >> "$GITHUB_ENV"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paseo-captains-${{ env.SHORT_SHA }}-arm64.apk
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 14
+
+  appimage-x64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Resolve build names
+        run: echo "SHORT_SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: node scripts/npm-retry.mjs ci
+
+      - name: Build AppImage
+        # The temporary config only renames the artifact; everything else comes from
+        # packages/desktop/electron-builder.yml.
+        run: |
+          printf '{"extends":"%s/packages/desktop/electron-builder.yml","appImage":{"artifactName":"Paseo-captains-%s-x86_64.AppImage"}}' "$GITHUB_WORKSPACE" "$SHORT_SHA" > "$RUNNER_TEMP/captains-builder.json"
+          npm run build:desktop -- --publish never --linux AppImage --x64 --config "$RUNNER_TEMP/captains-builder.json"
+        env:
+          EP_GH_IGNORE_TIME: true
+
+      - name: Check AppImage
+        run: |
+          appimage="packages/desktop/release/Paseo-captains-${SHORT_SHA}-x86_64.AppImage"
+          test -f "$appimage"
+          echo "### AppImage" >> "$GITHUB_STEP_SUMMARY"
+          echo "- File: \`$(basename "$appimage")\` ($(du -h "$appimage" | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+          echo "APPIMAGE_PATH=$appimage" >> "$GITHUB_ENV"
+
+      - name: Upload AppImage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Paseo-captains-${{ env.SHORT_SHA }}-x86_64.AppImage
+          path: ${{ env.APPIMAGE_PATH }}
+          if-no-files-found: error
+          retention-days: 14
