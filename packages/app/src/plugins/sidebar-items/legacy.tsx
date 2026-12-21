@@ -1,15 +1,12 @@
 import { router, usePathname } from "expo-router";
 import { useCallback, useMemo } from "react";
-import { View } from "react-native";
-import { StyleSheet } from "react-native-unistyles";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
-import { useHostRuntimeConnectionStatuses } from "@/runtime/host-runtime";
 import { usePanelStore } from "@/stores/panel-store";
 import { rememberPluginContributionHost } from "../contribution-host";
 import { pluginIconComponent } from "../icons";
 import { buildPluginSurfaceRoute, hostIdFromPathname } from "../routes";
-import { isHostConnectionReachable } from "../sidebar-view/catalog";
 import { selectPluginSidebarTarget, type PluginSidebarGroup } from "../sidebar-groups";
+import { DimWhenUnreachable, useHostReachability } from "./reachability";
 
 // COMPAT(pluginSidebarAliases): added in v0.11.0, remove after 2027-03-29
 /**
@@ -29,16 +26,14 @@ export function LegacyPluginSidebarRow({
     () => group.targets.map((candidate) => candidate.plugin.serverId),
     [group.targets],
   );
-  const statuses = useHostRuntimeConnectionStatuses(serverIds);
+  const isHostReachable = useHostReachability(serverIds);
   const target = selectPluginSidebarTarget(
     group,
     hostIdFromPathname(pathname),
     undefined,
-    (serverId) => isHostConnectionReachable(statuses.get(serverId) ?? "connecting"),
+    isHostReachable,
   );
-  const unreachable = !isHostConnectionReachable(
-    statuses.get(target.plugin.serverId) ?? "connecting",
-  );
+  const unreachable = !isHostReachable(target.plugin.serverId);
   const route = buildPluginSurfaceRoute(target.plugin.serverId, group.pluginId, identity);
   const isActive = group.targets.some(
     (candidate) =>
@@ -61,13 +56,5 @@ export function LegacyPluginSidebarRow({
     />
   );
   // Every host with this row is down: dimmed and inert rather than opening a dead host.
-  return unreachable ? (
-    <View style={styles.unreachable} pointerEvents="none">
-      {row}
-    </View>
-  ) : (
-    row
-  );
+  return <DimWhenUnreachable unreachable={unreachable}>{row}</DimWhenUnreachable>;
 }
-
-const styles = StyleSheet.create({ unreachable: { opacity: 0.5 } });

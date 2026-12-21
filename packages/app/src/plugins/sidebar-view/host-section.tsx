@@ -4,7 +4,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { HostStatusDot } from "@/components/host-status-dot";
 import { useHostRuntimeConnectionStatus, useHosts } from "@/runtime/host-runtime";
-import { isHostConnectionReachable } from "./catalog";
+import { hostStatusLabelKey, isHostConnectionReachable } from "./catalog";
 
 /**
  * One host's copy of a sidebar view, under the host's label. A host the app cannot reach is dimmed
@@ -21,6 +21,7 @@ export function SidebarViewHostSection({
   const hosts = useHosts();
   const status = useHostRuntimeConnectionStatus(serverId);
   const reachable = isHostConnectionReachable(status);
+  const statusLabelKey = hostStatusLabelKey(status);
   const label = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
   return (
     <View
@@ -32,13 +33,7 @@ export function SidebarViewHostSection({
         <Text style={styles.label} numberOfLines={1}>
           {label}
         </Text>
-        {status === "online" ? null : (
-          <Text style={styles.status}>
-            {t(
-              status === "connecting" ? "sidebar.view.hostConnecting" : "sidebar.view.hostOffline",
-            )}
-          </Text>
-        )}
+        {statusLabelKey ? <Text style={styles.status}>{t(statusLabelKey)}</Text> : null}
       </View>
       {reachable ? <View style={styles.body}>{children}</View> : null}
     </View>

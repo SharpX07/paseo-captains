@@ -26,6 +26,14 @@ export function isHostConnectionReachable(status: HostRuntimeConnectionStatus): 
   return status !== "offline" && status !== "error";
 }
 
+/** The status word shown beside a host: set exactly when the host is not plainly up. */
+export function hostStatusLabelKey(
+  status: HostRuntimeConnectionStatus,
+): "sidebar.view.hostConnecting" | "sidebar.view.hostOffline" | null {
+  if (!isHostConnectionReachable(status)) return "sidebar.view.hostOffline";
+  return status === "connecting" ? "sidebar.view.hostConnecting" : null;
+}
+
 export function hasLoadingPluginCatalog(input: {
   hosts: readonly { serverId: string }[];
   hostRegistryLoaded: boolean;

@@ -143,9 +143,8 @@ export function scopePluginSidebarFooterGroup(
   group: PluginSidebarItemGroup,
   currentHostId: string | null,
   preferredHosts = getPluginContributionHosts(),
-  isHostReachable?: (serverId: string) => boolean,
 ): PluginFooterSidebarGroup {
-  const target = selectPluginSidebarTarget(group, currentHostId, preferredHosts, isHostReachable);
+  const target = selectPluginSidebarTarget(group, currentHostId, preferredHosts);
   return {
     kind: "footer",
     key: group.key,
