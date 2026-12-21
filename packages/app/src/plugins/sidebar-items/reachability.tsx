@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useHostRuntimeConnectionStatuses } from "@/runtime/host-runtime";
@@ -11,11 +11,6 @@ export function useHostReachability(serverIds: readonly string[]): (serverId: st
     (serverId) => isHostConnectionReachable(statuses.get(serverId) ?? "connecting"),
     [statuses],
   );
-}
-
-export function useHostUnreachable(serverId: string): boolean {
-  const serverIds = useMemo(() => [serverId], [serverId]);
-  return !useHostReachability(serverIds)(serverId);
 }
 
 /** A row whose host is down: dimmed and inert, so nothing in it opens that host. */

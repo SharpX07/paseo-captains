@@ -115,26 +115,22 @@ export function groupPluginSidebarItems(
 
 /**
  * The host a group's row uses: the current route's host, else the remembered one, else the first.
- * A host the app cannot reach is skipped while any other host qualifies, so the row never opens a
- * screen on a dead host when a live one has the same contribution. A legacy row remembers its own
- * host; other items share the host last used with the plugin's screens.
+ * A legacy row remembers its own host; other items share the host last used with the plugin's
+ * screens.
  */
 export function selectPluginSidebarTarget<Group extends PluginSidebarGroup>(
   group: Group,
   currentHostId: string | null,
   preferredHosts = getPluginContributionHosts(),
-  isHostReachable: (serverId: string) => boolean = () => true,
 ): Group["targets"][number] {
   const rememberedHostId = preferredHosts.get(
     group.kind === "legacy" ? group.key : pluginScreensHostKey(group.pluginId),
   );
   const targets: Group["targets"] = group.targets;
-  const reachable = targets.filter((target) => isHostReachable(target.plugin.serverId));
-  const candidates = reachable.length > 0 ? reachable : targets;
   return (
-    candidates.find((target) => target.plugin.serverId === currentHostId) ??
-    candidates.find((target) => target.plugin.serverId === rememberedHostId) ??
-    candidates[0]
+    targets.find((target) => target.plugin.serverId === currentHostId) ??
+    targets.find((target) => target.plugin.serverId === rememberedHostId) ??
+    targets[0]
   );
 }
 

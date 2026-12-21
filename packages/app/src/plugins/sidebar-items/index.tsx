@@ -102,8 +102,9 @@ function PluginSidebarItemHost({
   const target =
     group.kind === "footer"
       ? group.target
-      : selectPluginSidebarTarget(group, hostIdFromPathname(pathname), undefined, isHostReachable);
-  const unreachable = !isHostReachable(target.plugin.serverId);
+      : selectPluginSidebarTarget(group, hostIdFromPathname(pathname));
+  // With one installation nothing changes: the row is never dimmed.
+  const unreachable = serverIds.length > 1 && !isHostReachable(target.plugin.serverId);
   const content = (
     <PluginSidebarItemTargetHost
       key={`${target.plugin.serverId}:${target.item.id}`}
@@ -115,7 +116,7 @@ function PluginSidebarItemHost({
       theme={theme}
     />
   );
-  // Every host with this item is down: show it dimmed and inert rather than opening a dead host.
+  // The chosen host is down: show the row dimmed and inert rather than opening a dead host.
   return <DimWhenUnreachable unreachable={unreachable}>{content}</DimWhenUnreachable>;
 }
 

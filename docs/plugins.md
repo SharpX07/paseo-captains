@@ -460,16 +460,19 @@ query cache. Explicit SDK targets follow the [host API contract](../public-docs/
 
 How the sidebar handles several hosts:
 
+- **A sidebar view is one entry with one section per host.** The selection stores
+  `pluginId/viewId`, not a host. With more than one installation the sidebar draws a section per host
+  under its label.
 - **The pick persists.** `contribution-host.ts` keeps the remembered host per contribution in
   AsyncStorage (`plugin.contribution-hosts`) and loads it when the first sidebar subscribes. A pick
-  made before the load finishes wins over the stored one.
-- **A sidebar view is one entry with one section per host.** The selection stores `pluginId/viewId`,
-  not a host. With more than one installation the sidebar draws a section per host under its label.
-- **An unreachable host is never the target.** `selectPluginSidebarTarget` skips `offline` and
-  `error` hosts while another host has the contribution. A host that is `connecting` counts as
-  reachable. When every host is down, the row keeps its normal choice, dimmed and inert. A view
-  section for a down host is dimmed with its status and its component is not mounted.
-- **Known limit.** Footer items do not skip an unreachable host; `sidebar-nav` picks their host.
+  made before the load finishes wins over the stored one. If the read fails, the next pick
+  overwrites what was stored.
+- **A down host is dimmed.** With several hosts, a row whose host is `offline` or `error` is dimmed
+  and ignores presses; a view section shows the host's status and does not mount the view. A host
+  that is `connecting` is not dimmed. A contribution on one host never changes.
+- **Known limits.** A host that is down at app start shows nothing, because the app keeps no catalog
+  of its plugins across sessions. Footer items do not follow the per-host layout: `sidebar-nav` picks
+  their host.
 
 Workspace panels, Command Center items, actions, keybindings, and client slash commands are client contributions. The
 daemon transports their compiled bundle without interpreting placement or callbacks. Panel props

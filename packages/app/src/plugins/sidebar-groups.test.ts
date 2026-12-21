@@ -153,38 +153,3 @@ describe("selectPluginSidebarTarget", () => {
     expect(hostsOf("header", "legacy-row")).toEqual(["host-b", "host-a"]);
   });
 });
-
-describe("selectPluginSidebarTarget with unreachable hosts", () => {
-  const down = new Set<string>();
-  const setDown = (...serverIds: string[]) => {
-    down.clear();
-    for (const serverId of serverIds) down.add(serverId);
-  };
-  const reachable = (serverId: string) => !down.has(serverId);
-
-  function pick(pluginId: string, currentHostId: string | null) {
-    const [group] = groupPluginSidebarItems(
-      [installed("host-a", "main", [], pluginId), installed("host-b", "main", [], pluginId)],
-      "header",
-    );
-    return selectPluginSidebarTarget(group!, currentHostId, undefined, reachable).plugin.serverId;
-  }
-
-  it("skips the current route's host when it is down", () => {
-    setDown("host-b");
-    expect(pick("down-current", "host-b")).toBe("host-a");
-  });
-
-  it("skips the remembered host when it is down", () => {
-    rememberPluginContributionHost(pluginScreensHostKey("down-remembered"), "host-b");
-    setDown("host-b");
-    expect(pick("down-remembered", null)).toBe("host-a");
-    setDown();
-    expect(pick("down-remembered", null)).toBe("host-b");
-  });
-
-  it("keeps the normal choice when every host is down", () => {
-    setDown("host-a", "host-b");
-    expect(pick("all-down", "host-b")).toBe("host-b");
-  });
-});
