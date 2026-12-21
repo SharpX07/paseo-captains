@@ -47,10 +47,20 @@ const verificationSchema = z.object({
   ciTimeoutMinutes: z.number().positive().default(30),
 });
 
-// CAPTAINS_ROOT or ~/harness. Only the daemon's plugin process resolves this; the client bundle may
-// have no `process`, and the values it shows always come from the daemon.
-const env = typeof process === "undefined" ? {} : process.env;
-const DEFAULT_ROOT = env.CAPTAINS_ROOT || `${env.HOME ?? "~"}/harness`;
+// CAPTAINS_ROOT, or a harness folder in the home directory. Only the daemon's plugin process
+// resolves this: the client bundle may have no `process` (its values come from the daemon), and
+// there the default is a relative name, never a literal "~".
+const proc = typeof process === "undefined" ? undefined : process;
+const home = (proc?.getBuiltinModule?.("os") as { homedir(): string } | undefined)?.homedir();
+const DEFAULT_ROOT = proc?.env.CAPTAINS_ROOT || (home ? `${home}/harness` : "harness");
+
+// Fleets: one whole harness per host. With a name, a station must declare the same name in its
+// host metadata (captains.fleet) before a Marinero launches there.
+const fleetSchema = z.object({ name: z.string().min(1).optional() });
+
+// Push notifications leave through the Expo push service. With hideBody they carry a generic
+// body; the text stays in the Buzón.
+const notificationsSchema = z.object({ hideBody: z.boolean().default(true) });
 
 export const captainsSettings = defineSettings({
   id: "captains",
@@ -64,6 +74,8 @@ export const captainsSettings = defineSettings({
     budget: budgetSchema.default(budgetSchema.parse({})),
     wake: wakeSchema.default(wakeSchema.parse({})),
     verification: verificationSchema.default(verificationSchema.parse({})),
+    fleet: fleetSchema.default({}),
+    notifications: notificationsSchema.default(notificationsSchema.parse({})),
     roles: z
       .object({
         practico: roleSchema,

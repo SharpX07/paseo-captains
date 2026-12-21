@@ -25,7 +25,8 @@ VERSION=$1; IP=$2; PORT=$3; REPOS=$4; PASSWORD=$CAPTAINS_PW; unset CAPTAINS_PW
 command -v node >/dev/null || { echo "falta node en el PC" >&2; exit 2; }
 command -v claude >/dev/null && [ -s "$HOME/.claude/.credentials.json" ] || { echo "falta claude con sesión iniciada en el PC" >&2; exit 2; }
 command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || { echo "falta gh con sesión iniciada en el PC" >&2; exit 2; }
-CLI=$HOME/.local/share/captains/paseo-cli
+# One folder per version: another install never rewrites the files a running daemon uses.
+CLI=$HOME/.local/share/captains/paseo-cli-$VERSION
 if [ "$(cat "$CLI/version" 2>/dev/null)" != "$VERSION" ]; then
   npm install --silent --global --prefix "$CLI" "@getpaseo/cli@$VERSION"
   echo "$VERSION" > "$CLI/version"

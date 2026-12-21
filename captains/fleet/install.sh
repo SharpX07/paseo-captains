@@ -67,7 +67,9 @@ if ss -ltn | awk '{print $4}' | grep -qx "$LISTEN" && ! systemctl --user is-acti
   die "$LISTEN ya está en uso por otro proceso"
 fi
 
-CLI=$HOME/.local/share/captains/paseo-cli
+# One folder per version, shared with pc-host.sh: a running daemon (this fleet's, a station's)
+# never has its files rewritten by another install.
+CLI=$HOME/.local/share/captains/paseo-cli-$VERSION
 if [ "$(cat "$CLI/version" 2>/dev/null)" != "$VERSION" ]; then
   npm install --silent --global --prefix "$CLI" "@getpaseo/cli@$VERSION" </dev/null
   echo "$VERSION" > "$CLI/version"
@@ -84,6 +86,8 @@ for repo in $REPOS; do
 done
 git config --global credential.helper '!gh auth git-credential' 2>/dev/null || true
 
+LOG=$HOME_DIR/daemon.log; LOG_FROM=$(stat -c %s "$LOG" 2>/dev/null || echo 0)  # only lines after this count as "ready"
+systemctl --user is-active -q "$UNIT" </dev/null && WAS_ACTIVE=1 || WAS_ACTIVE=""
 mkdir -p "$HOME_DIR/plugin-settings" "$ROOT" "$HOME/.config/systemd/user"; chmod 700 "$HOME_DIR"
 # Plugins stay off until pluginsEnabled is set; merge, never replace, the daemon's config.
 CFG=$HOME_DIR/config.json HOME_DIR=$HOME_DIR ROOT=$ROOT ROOT_SET=${ROOT_SET:-} node -e '
@@ -141,11 +145,27 @@ ss -ltn | awk '{print $4}' | grep -qx "$LISTEN" || { journalctl --user -u "$UNIT
 
 # The CLI reaches the daemon through its home (local IPC): no password on any command line.
 plugins() { PASEO_HOME=$HOME_DIR "$PASEO" plugin "$@" --home "$HOME_DIR" 2>&1 </dev/null; }
-if ! plugins ls | grep -qw captains; then
+ROW=$(plugins ls | awk '$1 == "captains"')
+REVISION=$(grep -Eo '[0-9a-f]{40}' <<<"$ROW" | head -1 || true)
+if [ -z "$ROW" ]; then
   plugins install "$SOURCE" --ref "$PLUGIN_REF" --id captains
+  CHANGED=1
+elif [[ $PLUGIN_REF =~ ^[0-9a-f]{7,40}$ && -n $REVISION && ( $REVISION == "$PLUGIN_REF"* || $PLUGIN_REF == "$REVISION"* ) ]]; then
+  :  # already at the requested commit
+else
+  echo "actualizando el plugin a $PLUGIN_REF (instalado: ${REVISION:-desconocido})"
+  plugins update captains --ref "$PLUGIN_REF" --yes ||
+    die "no pude actualizar el plugin a $PLUGIN_REF: sigue instalado ${REVISION:-el anterior}. Revisa el ref o usa plugin update a mano"
+  CHANGED=1
 fi
-for _ in $(seq 60); do grep -q "ready at $ROOT" "$HOME_DIR/daemon.log" 2>/dev/null && break; sleep 1; done
-grep -q "ready at $ROOT" "$HOME_DIR/daemon.log" 2>/dev/null || { plugins ls >&2 || true; die "el plugin no dijo «ready at $ROOT» en $HOME_DIR/daemon.log"; }
+# A line already in the log proves nothing: wait for the plugin to be running, and, when this run
+# started or changed anything, for a "ready at" written after LOG_FROM.
+ready() {
+  plugins ls | awk '$1 == "captains" && $2 == "running" { ok = 1 } END { exit !ok }' || return 1
+  [ -z "$CHANGED$([ -z "$WAS_ACTIVE" ] && echo 1)" ] || tail -c +"$((LOG_FROM + 1))" "$LOG" 2>/dev/null | grep -q "ready at $ROOT"
+}
+for _ in $(seq 60); do ready && break; sleep 1; done
+ready || { plugins ls >&2 || true; die "el plugin no quedó running con «ready at $ROOT» nuevo en $LOG"; }
 echo "FLEET_OK listen=$LISTEN root=$ROOT home=$HOME_DIR"
 REMOTE
 } | ssh -o BatchMode=yes ${SSH_OPTS:-} "$SSH_HOST" "IFS= read -r CAPTAINS_PW; export CAPTAINS_PW ROOT_SET='${ROOT:+1}'; exec bash -s -- '$VERSION' '$NAME' '$PORT' '$IP' '$ROOT' '$REPOS' '$PLUGIN_REF' '$PLUGIN_SOURCE'" | tee "$DIR/setup.log"
