@@ -15,13 +15,14 @@ import {
   View,
 } from "react-native";
 import type { Overview } from "../shared/rpc";
+import { type Waiting, waitingOn } from "../shared/waiting";
 import { splitAttachmentPaths, withPathLines } from "../shared/attachments";
 import { PendingAttachments, SentAttachments } from "./attachment-chips";
 import { CaptainPanel } from "./captain-panel";
 import type { OpenScreen } from "./captains";
 import { ChatControls } from "./chat-controls";
 import { type ChatRow, clockTime } from "./chat-model";
-import { CaptainAvatar, type Look, lookFor, lookLabel } from "./character";
+import { CaptainAvatar, headerStatus, type Look, lookFor } from "./character";
 import type { Colors } from "./kit";
 import {
   type CaptainOverview,
@@ -548,6 +549,7 @@ function Header({
   colors,
   captain,
   look,
+  waiting,
   running,
   onDetail,
   onSettings,
@@ -560,6 +562,7 @@ function Header({
   colors: Colors;
   captain: CaptainOverview;
   look: Look;
+  waiting: Waiting | null;
   running: boolean;
   onDetail: () => void;
   onSettings: () => void;
@@ -570,12 +573,7 @@ function Header({
 }) {
   const crewNote =
     working > 0 ? ` · ${working} ${working === 1 ? "Marinero" : "Marineros"} trabajando` : "";
-  const state = running && look.state === "idle" ? "working" : look.state;
-  // A request waiting on Miguel keeps the agent "running"; the chat says what it waits for.
-  const live = running || look.waiting !== null;
-  let status = `${lookLabel(look)}${crewNote || ` · dominio ${captain.domain}`}`;
-  if (look.waiting) status = `${lookLabel(look)}${crewNote}`;
-  else if (running) status = `Trabajando…${crewNote}`;
+  const { text, live, state } = headerStatus(look, waiting, running, crewNote, captain.domain);
   return (
     <View style={styles.header}>
       <CaptainAvatar shape={look.shape} color={look.color} state={state} size={40} />
@@ -584,7 +582,7 @@ function Header({
           {shortName(captain.id)}
         </Text>
         <Text style={live ? styles.statusLive : styles.status} numberOfLines={1}>
-          {status}
+          {text}
         </Text>
       </View>
       {onRaw ? (
@@ -996,6 +994,7 @@ function CaptainChat({
           colors={colors}
           captain={captain}
           look={look}
+          waiting={chat.loaded ? waitingOn(chat.permissions) : look.waiting}
           running={chat.running}
           onDetail={onDetail}
           onSettings={onSettings}

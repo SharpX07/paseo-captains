@@ -59,6 +59,9 @@ function shortTime(iso: string) {
 
 function preview(captain: CaptainOverview, look: Look) {
   if (look.state === "working") return { text: "Trabajando…", live: true };
+  // "notify" covers an ask in the Buzón and a request the Capitán waits on. When both hold, the
+  // request wins the label (lookLabel): it stops the Capitán now, while the ask can wait. The
+  // Buzón ask still shows in the badge on the row.
   if (look.state === "alert" || look.state === "notify") {
     return { text: lookLabel(look), live: true };
   }
