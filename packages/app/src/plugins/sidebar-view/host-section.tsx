@@ -4,13 +4,14 @@ import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { HostStatusDot } from "@/components/host-status-dot";
 import { useHostRuntimeConnectionStatus, useHosts } from "@/runtime/host-runtime";
-import { isHostConnectionReachable } from "./catalog";
+import { hostStatusLabelKey, isHostConnectionReachable } from "./catalog";
 
 /** A host's status dot, label and connection status. Dimmed while the host is unreachable. */
 export function PluginHostHeading({ serverId }: { serverId: string }) {
   const { t } = useTranslation();
   const hosts = useHosts();
   const status = useHostRuntimeConnectionStatus(serverId);
+  const statusLabelKey = hostStatusLabelKey(status);
   const label = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
   return (
     <View
@@ -21,11 +22,7 @@ export function PluginHostHeading({ serverId }: { serverId: string }) {
       <Text style={styles.label} numberOfLines={1}>
         {label}
       </Text>
-      {status === "online" ? null : (
-        <Text style={styles.status}>
-          {t(status === "connecting" ? "sidebar.view.hostConnecting" : "sidebar.view.hostOffline")}
-        </Text>
-      )}
+      {statusLabelKey ? <Text style={styles.status}>{t(statusLabelKey)}</Text> : null}
     </View>
   );
 }

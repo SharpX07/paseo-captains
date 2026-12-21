@@ -182,15 +182,29 @@ describe("plugin header items on several hosts", () => {
     expect(container?.querySelectorAll('[data-testid="header-item-body"]')).toHaveLength(2);
   });
 
-  it("dims an offline host's heading and keeps its item inert", async () => {
+  it("dims an offline host's heading and makes only that host's row inert", async () => {
     await mountOnHosts({ "header-host-a": "online", "header-host-b": "offline" });
 
-    const heading = container?.querySelector('[data-testid="plugin-host-heading-header-host-b"]');
-    expect(heading?.textContent).toContain("Offline");
-    expect(container?.querySelectorAll('[data-testid="header-item-body"]')).toHaveLength(2);
-    const inert = Array.from(container?.querySelectorAll("*") ?? []).filter(
-      (node) => getComputedStyle(node).pointerEvents === "none",
+    const groups = Array.from(
+      container?.querySelectorAll('[data-testid="plugin-sidebar-host-group"]') ?? [],
     );
-    expect(inert.length).toBeGreaterThan(0);
+    expect(groups).toHaveLength(2);
+    const inertBodies = (group: Element) =>
+      Array.from(group.querySelectorAll('[data-testid="header-item-body"]')).filter((body) => {
+        for (let node: Element | null = body; node && node !== group; node = node.parentElement) {
+          if (getComputedStyle(node).pointerEvents === "none") return true;
+        }
+        return false;
+      });
+    const [groupA, groupB] = groups;
+    expect(
+      groupA?.querySelector('[data-testid="plugin-host-heading-header-host-a"]'),
+    ).not.toBeNull();
+    expect(inertBodies(groupA!)).toHaveLength(0);
+    expect(
+      groupB?.querySelector('[data-testid="plugin-host-heading-header-host-b"]')?.textContent,
+    ).toContain("Offline");
+    expect(inertBodies(groupB!)).toHaveLength(1);
+    expect(groupA?.textContent).not.toContain("Offline");
   });
 });

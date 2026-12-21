@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PluginTranslationRuntime } from "@getpaseo/plugin/client/host";
 import type { InstalledPlugin } from "../types";
-import { isHostConnectionReachable, sidebarViews } from "./catalog";
+import { hostStatusLabelKey, isHostConnectionReachable, sidebarViews } from "./catalog";
 
 function installed(serverId: string, pluginId: string, viewIds: string[]): InstalledPlugin {
   return {
@@ -50,5 +50,23 @@ describe("isHostConnectionReachable", () => {
     expect(isHostConnectionReachable("idle")).toBe(true);
     expect(isHostConnectionReachable("offline")).toBe(false);
     expect(isHostConnectionReachable("error")).toBe(false);
+  });
+});
+
+describe("hostStatusLabelKey", () => {
+  const statuses = ["idle", "connecting", "online", "offline", "error"] as const;
+
+  it("says Offline exactly for the hosts that are dimmed", () => {
+    for (const status of statuses) {
+      expect(hostStatusLabelKey(status) === "sidebar.view.hostOffline").toBe(
+        !isHostConnectionReachable(status),
+      );
+    }
+  });
+
+  it("labels only connecting and unreachable hosts", () => {
+    expect(hostStatusLabelKey("online")).toBeNull();
+    expect(hostStatusLabelKey("idle")).toBeNull();
+    expect(hostStatusLabelKey("connecting")).toBe("sidebar.view.hostConnecting");
   });
 });
