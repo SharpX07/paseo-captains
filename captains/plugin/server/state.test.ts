@@ -58,7 +58,7 @@ function freshFile(): string {
   return path.join(dir, "harness.sqlite");
 }
 
-function turn(agentId: string, totalCostUsd: number | null) {
+function turn(agentId: string, totalCostUsd: number | null, turnKey: string | null = null) {
   return {
     agentId,
     role: "marinero",
@@ -68,7 +68,7 @@ function turn(agentId: string, totalCostUsd: number | null) {
     totalCostUsd,
     freshInputTokens: 10,
     cacheReadTokens: 1_000,
-    cacheCreationTokens: 300,
+    turnKey,
   };
 }
 
@@ -94,6 +94,8 @@ test("an existing database gains the usage columns without losing rows", () => {
     ALTER TABLE usage DROP COLUMN fresh_input_tokens;
     ALTER TABLE usage DROP COLUMN cache_read_tokens;
     ALTER TABLE usage DROP COLUMN cache_creation_tokens;
+    DROP INDEX usage_by_turn;
+    ALTER TABLE usage DROP COLUMN turn_key;
     PRAGMA user_version = ${version - 1};
     INSERT INTO usage (agent_id, role, at, input_tokens, output_tokens, cost_usd)
       VALUES ('old', 'capitan', '2026-12-20T00:00:00.000Z', 500, 5, 0.1);
@@ -124,23 +126,47 @@ test("recordTurn keeps the input parts in their own columns", () => {
       input_tokens: 1_010,
       fresh_input_tokens: 10,
       cache_read_tokens: 1_000,
-      cache_creation_tokens: 300,
+      cache_creation_tokens: 0,
       cost_usd: 0.5,
     },
   ]);
 });
 
-test("recordTurn records a turn seen twice once, and the next turn by its difference", () => {
+test("recordTurn records a turn seen twice once, by its key, and the next by its difference", () => {
   const file = freshFile();
   const state = new State(file);
-  state.recordTurn(turn("a1", 0.5));
-  assert.equal(state.recordTurn(turn("a1", 0.5)), 0);
-  assert.equal(state.recordTurn(turn("a1", 0.75)), 0.25);
+  assert.equal(state.recordTurn(turn("a1", 0.5, "turn:1")), 0.5);
+  assert.equal(state.recordTurn(turn("a1", 0.5, "turn:1")), 0);
+  assert.equal(state.recordTurn(turn("a1", 0.75, "turn:2")), 0.25);
+  // The same key on another agent is another turn.
+  assert.equal(state.recordTurn(turn("a2", 0.1, "turn:1")), 0.1);
   state.close();
   assert.deepEqual(
     usageRows(file).map((row) => row.cost_usd),
-    [0.5, 0.25],
+    [0.5, 0.25, 0.1],
   );
+});
+
+test("recordTurn without a cost total records a keyed turn once", () => {
+  const file = freshFile();
+  const state = new State(file);
+  state.recordTurn(turn("a1", null, "station:2026-12-21T08:00:00.000Z"));
+  state.recordTurn(turn("a1", null, "station:2026-12-21T08:00:00.000Z"));
+  state.close();
+  assert.equal(usageRows(file).length, 1);
+});
+
+test("recordTurn keeps every turn of a provider whose cost total never changes", () => {
+  const file = freshFile();
+  const state = new State(file);
+  state.recordTurn(turn("a1", 0, "turn:1"));
+  state.recordTurn(turn("a1", 0, "turn:2"));
+  state.recordTurn(turn("a1", 0, "turn:3"));
+  // A caller with no turn identity is not deduplicated either.
+  state.recordTurn(turn("a1", 0, null));
+  state.recordTurn(turn("a1", 0, null));
+  state.close();
+  assert.equal(usageRows(file).length, 5);
 });
 
 test("captain notes are taken once, oldest first, and can be put back", () => {

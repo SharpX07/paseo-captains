@@ -64,6 +64,11 @@ export function parseStationReport(text: string) {
   return reportSchema.parse(raw);
 }
 
+// A station Marinero's turn is the work the plugin last sent it: startStationTurn stamps turn_at.
+export function stationTurnKey(marinero: Marinero): string {
+  return `station:${marinero.turnAt ?? marinero.createdAt}`;
+}
+
 export class Stations {
   // Routed APIs belong to the SDK scope that opened them.
   private readonly apis = new WeakMap<PaseoApi, Map<string, Promise<PaseoApi>>>();
@@ -246,7 +251,8 @@ export class Stations {
     result: Finish | null,
   ): Promise<"done" | "running" | "not_started"> {
     // An early "done" still records the turn: a Marinero that already reported is no longer
-    // trabajando, and its turn's tokens were lost. recordTurn skips a turn it already has.
+    // trabajando, and its turn's tokens were lost. Every path keys the row by the station turn, so
+    // two conclusions of the same turn record it once.
     if (this.concluding.has(agentId)) {
       await this.recordOnly(paseo, agentId);
       return "done";
@@ -272,7 +278,7 @@ export class Stations {
       }
       const finished = result ?? (await ref.waitForFinish(5_000));
       const text = finished.lastMessage ?? "";
-      await this.crew.recordTurn(api, agentId, snapshot.metadata ?? {});
+      await this.crew.recordTurn(api, agentId, snapshot.metadata ?? {}, stationTurnKey(marinero));
       await writeFile(
         path.join(marinero.bodegaDir, `turno-${new Date().toISOString().replace(/[:.]/g, "-")}.md`),
         `# Último mensaje del Marinero (estación ${marinero.serverId})\n\nEstado del agente: ${snapshot.status}\n\n${text}\n`,
@@ -295,7 +301,7 @@ export class Stations {
       const api = await this.api(paseo, marinero.serverId);
       const snapshot = (await api.agents.ref(agentId).refresh())?.agent ?? null;
       if (!snapshot || snapshot.status === "running" || snapshot.status === "initializing") return;
-      await this.crew.recordTurn(api, agentId, snapshot.metadata ?? {});
+      await this.crew.recordTurn(api, agentId, snapshot.metadata ?? {}, stationTurnKey(marinero));
     } catch (error) {
       console.error(`[captains] estación: no se registró el turno de ${agentId}`, error);
     }

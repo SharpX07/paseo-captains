@@ -85,8 +85,8 @@ Bajo la raíz configurada (por defecto `$CAPTAINS_ROOT` o `~/harness`):
 | `attachments/`         | Adjuntos del chat, por Capitán, con el nombre saneado                   |
 | `state/harness.sqlite` | Estado: Capitanes, tickets, Asks, Marineros, rondas y consumo           |
 
-Las columnas de `usage` separan entrada fresca, caché leída y caché escrita. La caché escrita queda
-en 0: el uso que Paseo entrega a los plugins todavía no la trae, aunque sí entra en `cost_usd`.
+`usage` separa entrada fresca y caché leída, y cada fila lleva su turno para no contarlo dos veces.
+`cache_creation_tokens` queda en 0 hasta que Paseo exponga la caché escrita.
 
 El plugin usa `gh`, con la sesión de la máquina, para leer PRs, comentar la guía y mergear.
 

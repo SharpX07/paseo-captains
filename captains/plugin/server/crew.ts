@@ -54,7 +54,7 @@ export function withNotes(notes: CaptainNote[], text: string | null): string {
 }
 
 // inputTokens stays fresh plus cache read, as the budgets read it. Paseo's usage does not carry
-// Claude's cache writes yet, so cacheCreationTokens stays 0.
+// Claude's cache writes yet, so usage.cache_creation_tokens stays at its default 0.
 function turnTokens(usage: PaseoAgentUsage | null) {
   const fresh = usage?.inputTokens ?? 0;
   const cacheRead = usage?.cachedInputTokens ?? 0;
@@ -1000,7 +1000,13 @@ export class Crew {
 
   // Records a turn of any harness agent. Capitanes and Marineros are known rows; the Inspector and
   // the Práctico carry their role, and the Inspector its Capitán, in the agent's metadata.
-  async recordTurn(paseo: PaseoApi, agentId: string, metadata: Record<string, unknown> = {}) {
+  // turnKey names the turn, so a turn seen twice is recorded once; null when the caller has none.
+  async recordTurn(
+    paseo: PaseoApi,
+    agentId: string,
+    metadata: Record<string, unknown> = {},
+    turnKey: string | null = null,
+  ) {
     const state = await this.state();
     const captain = state.captainByAgent(agentId);
     const marinero = captain ? null : state.marinero(agentId);
@@ -1014,6 +1020,7 @@ export class Crew {
       role,
       captainId: captain?.id ?? marinero?.captainId ?? tagged.captain ?? null,
       ...turnTokens(ref.lastUsage),
+      turnKey,
     });
   }
 }
