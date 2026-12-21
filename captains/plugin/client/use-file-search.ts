@@ -5,10 +5,9 @@ import { searchFilesRpc } from "../shared/rpc";
 import type { FileHit } from "./command-model";
 
 // Paseo's file-mention search (hooks/use-agent-autocomplete.ts): typing waits 180 ms before it
-// asks, the previous results stay while the next arrive, and the daemon's best 50 come back.
+// asks, the previous results stay while the next arrive, and the daemon sends its best matches.
 const TYPING_MS = 180;
 const STALE_MS = 15_000;
-export const FILE_LIMIT = 50;
 
 export interface FileSearch {
   hits: readonly FileHit[];
@@ -40,7 +39,7 @@ export function useFileSearch(
     retry: false,
     refetchOnWindowFocus: false,
     placeholderData: keepPreviousData,
-    queryFn: async () => (await search({ captainId, query: typed, limit: FILE_LIMIT })).entries,
+    queryFn: async () => (await search({ captainId, query: typed })).entries,
   });
   const { refetch } = result;
   const retry = useCallback(() => void refetch(), [refetch]);

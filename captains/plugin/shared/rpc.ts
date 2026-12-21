@@ -193,15 +193,14 @@ export const writeDraftRpc = defineRpc({
   output: z.object({ ok: z.boolean() }),
 });
 
-// The files and directories of a Capitán's repo that match what Miguel typed after `@`, best first.
-// The plugin client cannot reach the daemon's directory search, so the plugin daemon runs it in the
-// Capitán's working directory. Read-only.
+// The files and directories of a Capitán's repo that match what Miguel typed after `@`, best first,
+// as paths relative to the repo and never outside it. The plugin client cannot reach the daemon's
+// directory search, so the plugin daemon runs it. Read-only; the daemon caps the list.
 export const searchFilesRpc = defineRpc({
   name: "captains.files.search",
   input: z.object({
     captainId: slug,
     query: z.string().max(300),
-    limit: z.number().int().max(100),
   }),
   output: z.object({
     entries: z.array(z.object({ path: z.string(), kind: z.enum(["file", "directory"]) })),
