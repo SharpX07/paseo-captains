@@ -11,11 +11,19 @@ declare const window: {
     options?: { passive: boolean },
   ): void;
   removeEventListener(type: "pointermove", listener: (event: PointerPosition) => void): void;
+  addEventListener(type: "keydown", listener: (event: KeyEvent) => void, capture: boolean): void;
+  removeEventListener(type: "keydown", listener: (event: KeyEvent) => void, capture: boolean): void;
 };
 declare function btoa(data: string): string;
 declare const document: {
   createElement(tag: "input"): PickerInput;
 };
+
+interface KeyEvent {
+  key: string;
+  preventDefault(): void;
+  stopImmediatePropagation(): void;
+}
 
 // The slice of the DOM's File that the chat attachments read.
 export interface WebFile {
@@ -207,4 +215,21 @@ export function toBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(at, at + BASE64_CHUNK));
   }
   return btoa(binary);
+}
+
+/**
+ * While on, Escape calls `onEscape` and goes no further, so Paseo's shortcuts (Escape interrupts
+ * the agent in an unclaimed surface) do not also run. Capture phase on window. Paseo's own keyboard
+ * source listens there too: this wins only against listeners added after it. Returns the way to stop.
+ */
+export function listenForEscape(onEscape: () => void) {
+  if (Platform.OS !== "web") return () => {};
+  const onKeyDown = (event: KeyEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    onEscape();
+  };
+  window.addEventListener("keydown", onKeyDown, true);
+  return () => window.removeEventListener("keydown", onKeyDown, true);
 }

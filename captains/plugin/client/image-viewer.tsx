@@ -11,15 +11,16 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { listenForEscape } from "./web";
 
 // Same role as Paseo's AttachmentLightbox (packages/app/src/components/attachment-lightbox.tsx):
 // the picture over a dark backdrop, closed by Esc, back, a tap outside it or the X. Paseo's version
 // leans on app-only modules (overlay registry, zoomable viewport), so this one is plain React
-// Native. Esc and the back gesture both arrive as onRequestClose, on web and on native.
+// Native. The back gesture arrives as onRequestClose; Esc on web is caught by `listenForEscape`.
 const PADDING = 16;
 const BACKDROP = "rgba(0,0,0,0.9)";
 
-export interface ViewerImage {
+interface ViewerImage {
   uri: string;
   label: string;
 }
@@ -30,13 +31,30 @@ interface Size {
 }
 
 /** The largest size with the picture's proportions that fits the room, never above its own size. */
-export function fitWithin(picture: Size, room: Size): Size {
+function fitWithin(picture: Size, room: Size): Size {
   const scale = Math.min(room.width / picture.width, room.height / picture.height, 1);
   return { width: Math.round(picture.width * scale), height: Math.round(picture.height * scale) };
 }
 
-// The status bar is drawn over a modal on native: keep the close button clear of it.
-const TOP_INSET = Platform.OS === "web" ? PADDING : (StatusBar.currentHeight ?? 44) + 8;
+interface Insets {
+  top: number;
+  bottom: number;
+  side: number;
+}
+
+// The plugin SDK does not expose the safe area (Paseo's lightbox reads it with useSafeAreaInsets),
+// so the margins are fixed guesses per platform. iOS is sized for the worst common case, a Dynamic
+// Island iPhone: ~59 pt at the top, the home indicator at the bottom and the notch side in
+// landscape. Older iPhones just get a little extra margin. Android reads the status bar height.
+function viewerInsets(landscape: boolean): Insets {
+  if (Platform.OS === "ios") {
+    return { top: 60, bottom: 34, side: landscape ? 48 : PADDING };
+  }
+  if (Platform.OS === "android") {
+    return { top: (StatusBar.currentHeight ?? 24) + 8, bottom: PADDING, side: PADDING };
+  }
+  return { top: PADDING, bottom: PADDING, side: PADDING };
+}
 
 function usePictureSize(uri: string | null) {
   const [size, setSize] = useState<{ uri: string; size: Size } | null>(null);
@@ -66,18 +84,31 @@ export function ImageViewer({
   onClose: () => void;
 }) {
   const window = useWindowDimensions();
+  const insets = useMemo(() => viewerInsets(window.width > window.height), [window]);
   const { size, failed } = usePictureSize(image?.uri ?? null);
   const source = useMemo(() => (image ? { uri: image.uri } : null), [image]);
   const fitted = useMemo(
     () =>
       size
         ? fitWithin(size, {
-            width: window.width - PADDING * 2,
-            height: window.height - TOP_INSET - PADDING * 2,
+            width: window.width - insets.side * 2,
+            height: window.height - insets.top - insets.bottom,
           })
         : null,
-    [size, window.width, window.height],
+    [size, window.width, window.height, insets],
   );
+  const stageStyle = useMemo(
+    () => [
+      styles.stage,
+      { paddingTop: insets.top, paddingBottom: insets.bottom, paddingHorizontal: insets.side },
+    ],
+    [insets],
+  );
+  const closeStyle = useMemo(
+    () => [styles.close, { top: insets.top - 4, right: insets.side }],
+    [insets],
+  );
+  useEffect(() => (image ? listenForEscape(onClose) : undefined), [image, onClose]);
   const imageStyle = useMemo(() => [styles.image, fitted], [fitted]);
   // Android lays a modal out below the system bars first; size it to the window from frame one.
   const frame = useMemo(
@@ -103,7 +134,7 @@ export function ImageViewer({
           onPress={onClose}
           style={styles.backdrop}
         />
-        <View pointerEvents="box-none" style={styles.stage}>
+        <View pointerEvents="box-none" style={stageStyle}>
           {failed ? <Text style={styles.error}>No se pudo abrir</Text> : null}
           {fitted ? (
             <Pressable accessible={false} onPress={noop}>
@@ -120,7 +151,7 @@ export function ImageViewer({
           accessibilityRole="button"
           accessibilityLabel="Cerrar"
           onPress={onClose}
-          style={styles.close}
+          style={closeStyle}
         >
           <Icon name="X" size={20} color="#ffffff" />
         </Pressable>
@@ -140,16 +171,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: TOP_INSET,
-    paddingBottom: PADDING,
-    paddingHorizontal: PADDING,
   },
   image: { borderRadius: 4 },
   error: { fontSize: 14, color: "#ffffff" },
   close: {
     position: "absolute",
-    top: TOP_INSET - 4,
-    right: PADDING,
     width: 40,
     height: 40,
     borderRadius: 20,
