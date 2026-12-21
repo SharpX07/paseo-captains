@@ -27,7 +27,8 @@ import { resolvePluginPlatform } from "../platform";
 import { pluginRegistry, useInstalledPlugins } from "../registry";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { toPluginTheme } from "../theme";
-import { hasLoadingPluginCatalog, sidebarViews, type SidebarViewEntry } from "./catalog";
+import { hasLoadingPluginCatalog, sidebarViews, type SidebarViewInstallation } from "./catalog";
+import { SidebarViewHostSection } from "./host-section";
 import { useSidebarViewSelection } from "./selection";
 
 const source = createPluginClientStateSource();
@@ -125,16 +126,28 @@ export function SidebarViewSlot({
     ),
     [restoreDefault, pending, error, t],
   );
+  const installationView = (installation: SidebarViewInstallation) => (
+    <SurfaceErrorBoundary
+      installation={installation.plugin}
+      Surface={installation.view.Component}
+      renderError={renderError}
+    >
+      <ThemedSidebarView installation={installation} dismiss={dismiss} uniProps={themeMapping} />
+    </SurfaceErrorBoundary>
+  );
   const view = entry ? (
     <View style={contentStyle} testID="plugin-sidebar-view">
       <View style={styles.content}>
-        <SurfaceErrorBoundary
-          installation={entry.plugin}
-          Surface={entry.view.Component}
-          renderError={renderError}
-        >
-          <ThemedSidebarView entry={entry} dismiss={dismiss} uniProps={themeMapping} />
-        </SurfaceErrorBoundary>
+        {entry.installations.length > 1
+          ? entry.installations.map((installation) => (
+              <SidebarViewHostSection
+                key={installation.plugin.serverId}
+                serverId={installation.plugin.serverId}
+              >
+                {installationView(installation)}
+              </SidebarViewHostSection>
+            ))
+          : installationView(entry.installations[0])}
       </View>
     </View>
   ) : null;
@@ -152,11 +165,11 @@ export function SidebarViewSlot({
 }
 
 function SidebarView({
-  entry,
+  installation: entry,
   dismiss,
   theme,
 }: {
-  entry: SidebarViewEntry;
+  installation: SidebarViewInstallation;
   dismiss(): void;
   theme: PluginTheme;
 }) {

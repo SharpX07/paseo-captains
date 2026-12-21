@@ -2325,7 +2325,9 @@ The old registration methods are deprecated for removal after 2027-04-30. Existi
 
 `addSidebarView({ id, title, description?, Component })` registers an optional replacement for the
 sidebar content region. It returns cleanup. The user selects one view in Settings > Sidebar;
-registration does not activate it. See [Build a sidebar view](/docs/plugins/sidebar-views) for the props,
+registration does not activate it. When the plugin is installed on several hosts, the sidebar shows
+the view once per host under the host's label; a host that is offline is dimmed with its status and
+its view does not load. See [Build a sidebar view](/docs/plugins/sidebar-views) for the props,
 ref-based queries and actions, device state and theme tokens.
 
 `client.sidebarView` (`PluginSidebarViewController`) lets a plugin inspect and switch among its

@@ -9,7 +9,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { useGlobalSearchParams, usePathname } from "expo-router";
 import { useCallback, useMemo, useRef, useState, type ComponentType, type RefObject } from "react";
 import { View } from "react-native";
-import { withUnistyles } from "react-native-unistyles";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   SidebarPopoverRoot,
   SidebarPopoverSurface,
@@ -18,7 +18,7 @@ import {
 import { MarkdownOccurrenceContext } from "@/components/markdown/occurrence-context";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
-import { useHosts } from "@/runtime/host-runtime";
+import { useHostRuntimeConnectionStatuses, useHosts } from "@/runtime/host-runtime";
 import type { Theme } from "@/styles/theme";
 import { createPluginClientStateSource } from "../client-state/source";
 import { openPluginScreen, usePluginNavigate } from "../navigation";
@@ -34,6 +34,7 @@ import {
   type PluginSidebarGroup,
   type PluginSidebarTarget,
 } from "../sidebar-groups";
+import { isHostConnectionReachable } from "../sidebar-view/catalog";
 import { currentPluginScreen } from "../surface-contribution";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { toPluginTheme } from "../theme";
@@ -93,11 +94,22 @@ function PluginSidebarItemHost({
   theme,
 }: PluginSidebarItemHostProps & { theme: PluginTheme }) {
   const pathname = usePathname();
+  const serverIds = useMemo(
+    () =>
+      group.kind === "footer" ? [] : group.targets.map((candidate) => candidate.plugin.serverId),
+    [group],
+  );
+  const statuses = useHostRuntimeConnectionStatuses(serverIds);
+  const isHostReachable = useCallback(
+    (serverId: string) => isHostConnectionReachable(statuses.get(serverId) ?? "connecting"),
+    [statuses],
+  );
   const target =
     group.kind === "footer"
       ? group.target
-      : selectPluginSidebarTarget(group, hostIdFromPathname(pathname));
-  return (
+      : selectPluginSidebarTarget(group, hostIdFromPathname(pathname), undefined, isHostReachable);
+  const unreachable = useHostUnreachable(target.plugin.serverId);
+  const content = (
     <PluginSidebarItemTargetHost
       key={`${target.plugin.serverId}:${target.item.id}`}
       target={target}
@@ -108,7 +120,24 @@ function PluginSidebarItemHost({
       theme={theme}
     />
   );
+  // Every host with this item is down: show it dimmed and inert rather than opening a dead host.
+  return unreachable ? (
+    <View style={styles.unreachable} pointerEvents="none">
+      {content}
+    </View>
+  ) : (
+    content
+  );
 }
+
+function useHostUnreachable(serverId: string): boolean {
+  const ids = useMemo(() => [serverId], [serverId]);
+  return !isHostConnectionReachable(
+    useHostRuntimeConnectionStatuses(ids).get(serverId) ?? "connecting",
+  );
+}
+
+const styles = StyleSheet.create({ unreachable: { opacity: 0.5 } });
 
 function PluginSidebarItemTargetHost({
   target,

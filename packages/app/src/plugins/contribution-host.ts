@@ -1,8 +1,54 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+const STORAGE_KEY = "plugin.contribution-hosts";
+
+export interface ContributionHostStorage {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+}
+
 let preferredHosts = new Map<string, string>();
+let hydration: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
+function parseStoredHosts(raw: string | null): Map<string, string> {
+  const parsed = new Map<string, string>();
+  if (!raw) return parsed;
+  const value: unknown = JSON.parse(raw);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return parsed;
+  for (const [key, serverId] of Object.entries(value)) {
+    if (typeof serverId === "string") parsed.set(key, serverId);
+  }
+  return parsed;
+}
+
+/**
+ * Loads the remembered hosts once. A host picked before the read finishes wins over the stored one.
+ * A failed read leaves the in-memory map as it is; the next pick overwrites the stored value.
+ */
+export function hydratePluginContributionHosts(
+  storage: ContributionHostStorage = AsyncStorage,
+): Promise<void> {
+  hydration ??= (async () => {
+    try {
+      const stored = parseStoredHosts(await storage.getItem(STORAGE_KEY));
+      if (stored.size === 0) return;
+      preferredHosts = new Map([...stored, ...preferredHosts]);
+      notify();
+    } catch (error) {
+      console.warn("[Plugins] Could not read remembered plugin hosts", error);
+    }
+  })();
+  return hydration;
+}
 
 export function subscribePluginContributionHosts(listener: () => void): () => void {
   listeners.add(listener);
+  void hydratePluginContributionHosts();
   return () => listeners.delete(listener);
 }
 
@@ -14,10 +60,20 @@ export function getPreferredPluginContributionHost(contributionId: string): stri
   return preferredHosts.get(contributionId) ?? null;
 }
 
-export function rememberPluginContributionHost(contributionId: string, serverId: string): void {
+export function rememberPluginContributionHost(
+  contributionId: string,
+  serverId: string,
+  storage: ContributionHostStorage = AsyncStorage,
+): void {
   if (preferredHosts.get(contributionId) === serverId) return;
   preferredHosts = new Map(preferredHosts).set(contributionId, serverId);
-  for (const listener of listeners) listener();
+  notify();
+  // Wait for the stored picks first, or this write would drop the ones not yet loaded.
+  void hydratePluginContributionHosts(storage)
+    .then(() => storage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(preferredHosts))))
+    .catch((error: unknown) => {
+      console.warn("[Plugins] Could not save remembered plugin hosts", error);
+    });
 }
 
 /**

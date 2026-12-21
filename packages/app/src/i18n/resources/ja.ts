@@ -1419,6 +1419,8 @@ export const ja: TranslationResources = {
       agentUnavailable: "このエージェントは利用できなくなりました",
       terminalUnavailable: "このターミナルは利用できなくなりました",
       projectUnavailable: "このプロジェクトは利用できなくなりました",
+      hostOffline: "オフライン",
+      hostConnecting: "接続中",
     },
     statusGroupAccessibility: "{{label}} グループ",
     heartbeatCount_one: "ハートビート {{count}} 件",

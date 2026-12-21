@@ -273,3 +273,21 @@ describe("scoped plugin sidebarView controller", () => {
     expect(ctrl.isActive("agents")).toBe(false);
   });
 });
+
+describe("sidebarView controller with the view installed on several hosts", () => {
+  it("stores the plugin and view id, not a host, so the selection holds on any host", async () => {
+    const { storage, writes } = memoryStorage(null);
+    const store = createSidebarViewSelectionStore(storage);
+    const controller = createPluginSidebarViewController({
+      pluginId: "fleet",
+      isOwnedViewId: (viewId) => viewId === "board",
+      isStopped: () => false,
+      store,
+    });
+
+    await controller.select("board");
+
+    expect(writes).toEqual(["fleet/board"]);
+    expect(controller.isActive("board")).toBe(true);
+  });
+});

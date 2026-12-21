@@ -1428,6 +1428,8 @@ export const ru: TranslationResources = {
       agentUnavailable: "Агент больше недоступен",
       terminalUnavailable: "Терминал больше недоступен",
       projectUnavailable: "Проект больше недоступен",
+      hostOffline: "Не в сети",
+      hostConnecting: "Подключение",
     },
     statusGroupAccessibility: "Группа «{{label}}»",
     heartbeatCount_one: "Периодических сигналов: {{count}}",

@@ -1394,6 +1394,8 @@ export const zhCN: TranslationResources = {
       agentUnavailable: "此智能体已不可用",
       terminalUnavailable: "此终端已不可用",
       projectUnavailable: "此项目已不可用",
+      hostOffline: "离线",
+      hostConnecting: "连接中",
     },
     statusGroupAccessibility: "{{label}} 分组",
     heartbeatCount_one: "{{count}} 个心跳",

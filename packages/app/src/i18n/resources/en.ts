@@ -1416,6 +1416,8 @@ export const en = {
       agentUnavailable: "Agent is no longer available",
       terminalUnavailable: "Terminal is no longer available",
       projectUnavailable: "Project is no longer available",
+      hostOffline: "Offline",
+      hostConnecting: "Connecting",
     },
     statusGroupAccessibility: "{{label}} group",
     heartbeatCount_one: "{{count}} heartbeat",

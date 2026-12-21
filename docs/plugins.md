@@ -454,9 +454,24 @@ Persistence runs after catalog reconstruction without delaying installation. One
 time; while storage is busy, only the newest pending catalog is kept. A failed write leaves the
 in-memory bundles usable, and a later catalog retries persistence.
 
-When the same plugin contribution exists on multiple hosts, Paseo shows it once in the sidebar and
+When the same plugin contribution exists on multiple hosts, Paseo shows a sidebar item once and
 adds a host picker to the screen header. The selected host supplies the bundle, RPC transport, and
 query cache. Explicit SDK targets follow the [host API contract](../public-docs/reference/plugins.md#discover-hosts-and-target-another-host).
+
+Three rules keep the sidebar honest about which host it is on:
+
+- **The pick persists.** `contribution-host.ts` keeps the remembered host per contribution and writes
+  it to AsyncStorage (`plugin.contribution-hosts`). It loads when the first sidebar subscribes. A pick
+  made before the load finishes wins over the stored one.
+- **A sidebar view is one entry with one section per host.** The selection stores `pluginId/viewId`,
+  not a host. With more than one installation the sidebar draws a section per host under the host's
+  label; with one it draws the view as before.
+- **An unreachable host is never the target.** `selectPluginSidebarTarget` skips `offline` and `error`
+  hosts while any other host has the contribution. A host still `connecting` counts as reachable. If
+  every host is down the row keeps its normal choice, dimmed and inert, and a view section is dimmed
+  with its status and its component is not mounted. Footer items pick their host in
+  `scopePluginSidebarFooterGroup`, which takes the same predicate, but the arrangement hook does not
+  pass one yet, so a footer item is not skipped past a dead host.
 
 Workspace panels, Command Center items, actions, keybindings, and client slash commands are client contributions. The
 daemon transports their compiled bundle without interpreting placement or callbacks. Panel props
