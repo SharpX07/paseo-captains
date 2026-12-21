@@ -4,8 +4,8 @@ name: Captains
 # line. Upstream's ci.yml is far heavier and is not what the Captains harness
 # gates on, so this workflow checks only what the plugin needs.
 on:
+  # No branch filter: stacked PRs target another feature branch and still need this check.
   pull_request:
-    branches: [feat/captains]
   push:
     branches: [feat/captains]
   workflow_dispatch:
