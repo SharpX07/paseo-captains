@@ -13,7 +13,7 @@ export PATH="$HOME/.local/bin:$PATH"
 SSH_HOST=${1:?ssh host}; IP=${2:?tailnet ip}; REPOS=${3:?repo urls}; MAX=${4:-6}
 PORT=${PORT:-6767}
 # The AppImage CLI prints log lines on stdout: take the last semver-looking token.
-VERSION=$(paseo --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?' | tail -1)
+VERSION=$(paseo --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?' | tail -1 || true)
 [ -n "$VERSION" ] || { echo "no pude leer la versión de paseo" >&2; exit 2; }
 DIR=${CAPTAINS_STATE:-$HOME/harness}/pc/$SSH_HOST; mkdir -p "$DIR"; chmod 700 "$DIR"
 [ -s "$DIR/password" ] || (umask 077; head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$DIR/password")

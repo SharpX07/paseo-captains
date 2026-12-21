@@ -30,7 +30,7 @@ done
 [ "$PORT" != 6767 ] || { echo "6767 es el puerto del Paseo de la máquina: elige otro" >&2; exit 64; }
 
 # The AppImage CLI prints log lines on stdout: take the last semver-looking token.
-VERSION=${PASEO_VERSION:-$(paseo --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?' | tail -1)}
+VERSION=${PASEO_VERSION:-$(paseo --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?' | tail -1 || true)}
 [ -n "$VERSION" ] || { echo "no pude leer la versión de paseo: define PASEO_VERSION" >&2; exit 2; }
 # Where the plugin comes from; override only to test a fork or a local clone.
 PLUGIN_SOURCE=${PLUGIN_SOURCE:-git:SharpX07/paseo-captains:captains/plugin}
@@ -69,7 +69,8 @@ UNIT=captains-fleet-$NAME; HOME_DIR=$HOME/.paseo-fleet-$NAME
 if [ -z "$ROOT" ]; then
   ROOT=$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).values.root || ""); } catch {}' \
     "$HOME_DIR/plugin-settings/captains.json" 2>/dev/null || true)
-  [ -n "$ROOT" ] || ROOT=$(sed -n 's/^CAPTAINS_ROOT=//p' "$HOME_DIR/daemon.env" 2>/dev/null | head -1)
+  # A first install has no daemon.env: under pipefail a failed sed would end the script silently.
+  [ -n "$ROOT" ] || ROOT=$(sed -n 's/^CAPTAINS_ROOT=//p' "$HOME_DIR/daemon.env" 2>/dev/null | head -1 || true)
   [ -n "$ROOT" ] || ROOT=$HOME/harness-$NAME
 fi
 LISTEN=$IP:$PORT
@@ -160,7 +161,7 @@ ss -ltn | awk '{print $4}' | grep -qx "$LISTEN" || { journalctl --user -u "$UNIT
 
 # The CLI reaches the daemon through its home (local IPC): no password on any command line.
 plugins() { PASEO_HOME=$HOME_DIR "$PASEO" plugin "$@" --home "$HOME_DIR" 2>&1 </dev/null; }
-ROW=$(plugins ls | awk '$1 == "captains"')
+ROW=$(plugins ls | awk '$1 == "captains"' || true)
 REVISION=$(grep -Eo '[0-9a-f]{40}' <<<"$ROW" | head -1 || true)
 if [ -z "$ROW" ]; then
   plugins install "$SOURCE" --ref "$PLUGIN_REF" --id captains
