@@ -18,7 +18,17 @@ declare const window: {
 declare function btoa(data: string): string;
 declare const document: {
   createElement(tag: "input"): PickerInput;
+  createElement(tag: "div"): Sentinel;
+  body: { appendChild(node: Sentinel): unknown };
 };
+
+// The slice of a div that the open-popover sentinel uses.
+interface Sentinel {
+  popover: string;
+  showPopover(): void;
+  hidePopover(): void;
+  remove(): void;
+}
 
 interface KeyEvent {
   key: string;
@@ -219,12 +229,40 @@ export function toBase64(bytes: Uint8Array): string {
 }
 
 /**
- * While on, Escape calls `onEscape` and goes no further, so Paseo's shortcuts (Escape interrupts
- * the agent in an unclaimed surface) do not also run. Capture phase on window. Paseo's own keyboard
- * source listens there too: this wins only against listeners added after it. Returns the way to stop.
+ * Keeps an empty, invisible `popover="manual"` element open in the document. Paseo's shortcut
+ * engine ignores Escape while any `:popover-open` element exists (keyboard/internal/dom-popover.web.ts),
+ * which is how plugin panels keep Escape from also interrupting the agent. Returns the way to remove
+ * it. An engine without the Popover API throws on `showPopover`; then there is nothing to remove.
+ */
+function holdPopoverOpen() {
+  const sentinel = document.createElement("div");
+  sentinel.popover = "manual";
+  try {
+    document.body.appendChild(sentinel);
+    sentinel.showPopover();
+  } catch {
+    sentinel.remove();
+    return () => {};
+  }
+  return () => {
+    try {
+      sentinel.hidePopover();
+    } catch {
+      // Already hidden: nothing to undo.
+    }
+    sentinel.remove();
+  };
+}
+
+/**
+ * While on, Escape calls `onEscape` and Paseo's shortcuts do not also run (Escape interrupts the
+ * agent in an unclaimed surface): the sentinel popover tells its keyboard source to leave the key
+ * alone, and the capture listener on window handles it. Stopping, or unmounting the caller while on,
+ * runs the returned function, which removes both.
  */
 export function listenForEscape(onEscape: () => void) {
   if (Platform.OS !== "web") return () => {};
+  const releasePopover = holdPopoverOpen();
   const onKeyDown = (event: KeyEvent) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
@@ -232,7 +270,10 @@ export function listenForEscape(onEscape: () => void) {
     onEscape();
   };
   window.addEventListener("keydown", onKeyDown, true);
-  return () => window.removeEventListener("keydown", onKeyDown, true);
+  return () => {
+    window.removeEventListener("keydown", onKeyDown, true);
+    releasePopover();
+  };
 }
 
 // Hover exists only where a mouse-like pointer drives the UI. A touch-first browser (iPad Safari)
