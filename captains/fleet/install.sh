@@ -65,10 +65,16 @@ command -v git >/dev/null || die "falta git en la máquina"
 [ -n "$IP" ] || IP=$(tailscale ip -4 2>/dev/null | head -1) || true
 [ -n "$IP" ] || die "no encontré la IP donde escuchar (tailscale ip -4): pasa --ip"
 UNIT=captains-fleet-$NAME; HOME_DIR=$HOME/.paseo-fleet-$NAME
+# The daemon reads settings from plugin-settings/<pluginId>/<settingsId>.json. Early versions of
+# this script wrote the flat plugin-settings/captains.json, which the daemon ignores: move it.
+SETTINGS_DIR=$HOME_DIR/plugin-settings/captains
+if [ -f "$HOME_DIR/plugin-settings/captains.json" ] && [ ! -e "$SETTINGS_DIR/captains.json" ]; then
+  mkdir -p "$SETTINGS_DIR"; mv "$HOME_DIR/plugin-settings/captains.json" "$SETTINGS_DIR/captains.json"
+fi
 # Without --root, keep the root of a previous install (settings first, then the daemon env).
 if [ -z "$ROOT" ]; then
   ROOT=$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).values.root || ""); } catch {}' \
-    "$HOME_DIR/plugin-settings/captains.json" 2>/dev/null || true)
+    "$SETTINGS_DIR/captains.json" 2>/dev/null || true)
   # A first install has no daemon.env: under pipefail a failed sed would end the script silently.
   [ -n "$ROOT" ] || ROOT=$(sed -n 's/^CAPTAINS_ROOT=//p' "$HOME_DIR/daemon.env" 2>/dev/null | head -1 || true)
   [ -n "$ROOT" ] || ROOT=$HOME/harness-$NAME
@@ -99,9 +105,9 @@ git config --global credential.helper '!gh auth git-credential' 2>/dev/null || t
 
 LOG=$HOME_DIR/daemon.log; LOG_FROM=$(stat -c %s "$LOG" 2>/dev/null || echo 0)  # only lines after this count as "ready"
 systemctl --user is-active -q "$UNIT" </dev/null && WAS_ACTIVE=1 || WAS_ACTIVE=""
-mkdir -p "$HOME_DIR/plugin-settings" "$ROOT" "$HOME/.config/systemd/user"; chmod 700 "$HOME_DIR"
+mkdir -p "$SETTINGS_DIR" "$ROOT" "$HOME/.config/systemd/user"; chmod 700 "$HOME_DIR"
 # Plugins stay off until pluginsEnabled is set; merge, never replace, the daemon's config.
-CFG=$HOME_DIR/config.json HOME_DIR=$HOME_DIR ROOT=$ROOT ROOT_SET=${ROOT_SET:-} NAME=$NAME node -e '
+CFG=$HOME_DIR/config.json HOME_DIR=$HOME_DIR SETTINGS_DIR=$SETTINGS_DIR ROOT=$ROOT ROOT_SET=${ROOT_SET:-} NAME=$NAME node -e '
 const fs = require("fs");
 // A file that exists but does not parse is never replaced: stop and let a person look.
 const read = (f) => {
@@ -113,7 +119,7 @@ const cfg = read(process.env.CFG) ?? { version: 1 };
 cfg.pluginsEnabled = true;
 write(process.env.CFG, cfg);
 // Initial plugin settings. An existing file wins, except `root` when --root was given.
-const file = process.env.HOME_DIR + "/plugin-settings/captains.json";
+const file = process.env.SETTINGS_DIR + "/captains.json";
 const old = read(file)?.values ?? {};
 const initial = {
   root: process.env.ROOT,

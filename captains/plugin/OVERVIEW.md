@@ -102,7 +102,7 @@ captains/fleet/install.sh <ssh-host> <nombre> [--root RUTA] [--port PUERTO] [--i
   commit de este checkout, que debe estar en GitHub). El `build` de `paseo-plugin.json`
   (`npm ci`) corre en el host al instalar. `PLUGIN_SOURCE` cambia la fuente (forks, pruebas).
   Los ajustes iniciales (raíz, presupuesto, despertar y roles) se escriben en
-  `$PASEO_HOME/plugin-settings/captains.json`; si ya existía se conserva, salvo la raíz cuando se
+  `$PASEO_HOME/plugin-settings/captains/captains.json` (el daemon lee `<pluginId>/<settingsId>.json`; un `captains.json` plano de versiones anteriores se mueve ahí); si ya existía se conserva, salvo la raíz cuando se
   pasa `--root`. Sin `--root`, una repetición conserva la raíz ya instalada (la de `captains.json`,
   si no la de `daemon.env`); en la primera instalación es `~/harness-<nombre>`. Si `config.json` o
   `captains.json` existen pero no son JSON válido, el instalador se detiene sin tocarlos.
