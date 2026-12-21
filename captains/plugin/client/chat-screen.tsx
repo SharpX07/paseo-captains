@@ -789,6 +789,8 @@ function Transcript({
   const follow = useCallback(() => {
     if (pinned.current) scroll.current?.scrollToEnd({ animated: false });
   }, []);
+  // Only phones resize the list for the keyboard; web and desktop keep following content growth alone.
+  const followOnLayout = Platform.OS === "web" ? undefined : follow;
   const lastRow = rows.at(-1);
   const typing = running && !(lastRow?.kind === "message" && lastRow.from === "captain");
   return (
@@ -799,7 +801,7 @@ function Transcript({
       onScroll={onScroll}
       scrollEventThrottle={64}
       onContentSizeChange={follow}
-      onLayout={follow}
+      onLayout={followOnLayout}
     >
       {loaded && rows.length === 0 ? (
         <View style={styles.empty}>
@@ -881,13 +883,13 @@ function CaptainChat({
 }) {
   const styles = chatStyles(colors);
   const chat = useChat(captain.agentId);
-  const keyboard = useKeyboardPane(styles.chatPane);
   useMarkRead(captain, chat.lastCaptainAt);
   useCrewRefresh(captain.id, chat.rows);
   // Open by default where there is room for it; on a phone it replaces the chat when opened.
   const [panelOpen, setPanelOpen] = useState(!compact);
   const togglePanel = useCallback(() => setPanelOpen((value) => !value), []);
   const closePanel = useCallback(() => setPanelOpen(false), []);
+  const keyboard = useKeyboardPane(styles.chatPane, !(compact && panelOpen));
   const agentId = captain.agentId;
   const onDetail = useCallback(
     () => openScreen({ screenId: "captain", params: { id: captain.id } }),

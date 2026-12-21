@@ -17,7 +17,7 @@ import {
  * resized the window for the keyboard: in that case the pane ends above the
  * keyboard and this is 0.
  */
-export function keyboardOverlap(paneBottom: number, keyboardTop: number | null): number {
+function keyboardOverlap(paneBottom: number, keyboardTop: number | null): number {
   if (keyboardTop === null) return 0;
   return Math.max(0, Math.round(paneBottom - keyboardTop));
 }
@@ -34,7 +34,7 @@ export function keyboardOverlap(paneBottom: number, keyboardTop: number | null):
  *
  * On web there is no on-screen keyboard to track, so the pane keeps its style untouched.
  */
-export function useKeyboardPane(base: StyleProp<ViewStyle>) {
+export function useKeyboardPane(base: StyleProp<ViewStyle>, active: boolean) {
   const ref = useRef<View>(null);
   const keyboardTop = useRef<number | null>(null);
   const duration = useRef(0);
@@ -56,6 +56,12 @@ export function useKeyboardPane(base: StyleProp<ViewStyle>) {
     });
   }, []);
 
+  // While another view replaces the pane its ref is empty and cannot be measured; start from 0
+  // so the old inset does not show when the pane returns (its onLayout measures again).
+  useEffect(() => {
+    if (!active) setInset(0);
+  }, [active]);
+
   useEffect(() => {
     if (Platform.OS === "web") return undefined;
     const ios = Platform.OS === "ios";
@@ -71,8 +77,12 @@ export function useKeyboardPane(base: StyleProp<ViewStyle>) {
       keyboardTop.current = null;
       measure();
     };
-    // iOS reports every frame change (show, hide, resize) before it animates; Android only
-    // reports once the keyboard has settled and has a separate hide event.
+    // iOS reports every frame change (show, hide, resize) before it animates. Android has no
+    // frame-change event: React Native 0.81's ReactRootView emits only keyboardDidShow and
+    // keyboardDidHide (ReactRootView.java, checkForKeyboardEvents). Its pre-API-30 path sends
+    // keyboardDidShow again when the height changes, so every show re-measures; on API 30+ it
+    // sends one only when the keyboard's visibility flips, so a height change while open (emoji
+    // panel, another IME) is not seen. Closing and reopening the keyboard corrects it.
     const subscriptions = ios
       ? [Keyboard.addListener("keyboardWillChangeFrame", onFrame)]
       : [
