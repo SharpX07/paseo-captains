@@ -28,7 +28,7 @@ command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || { echo "falta gh c
 # One folder per version: another install never rewrites the files a running daemon uses.
 CLI=$HOME/.local/share/captains/paseo-cli-$VERSION
 if [ "$(cat "$CLI/version" 2>/dev/null)" != "$VERSION" ]; then
-  npm install --silent --global --prefix "$CLI" "@getpaseo/cli@$VERSION"
+  npm install --silent --global --prefix "$CLI" "@getpaseo/cli@$VERSION" </dev/null
   echo "$VERSION" > "$CLI/version"
 fi
 ENTRY=$CLI/lib/node_modules/@getpaseo/cli/node_modules/@getpaseo/server/dist/scripts/supervisor-entrypoint.js
@@ -36,7 +36,7 @@ ENTRY=$CLI/lib/node_modules/@getpaseo/cli/node_modules/@getpaseo/server/dist/scr
 ROOT=$HOME/captains-repos; mkdir -p "$ROOT"
 for url in $REPOS; do
   name=$(basename "$url" .git)
-  [ -d "$ROOT/$name/.git" ] || gh repo clone "$url" "$ROOT/$name" -- --quiet
+  [ -d "$ROOT/$name/.git" ] || gh repo clone "$url" "$ROOT/$name" -- --quiet </dev/null
 done
 git config --global credential.helper '!gh auth git-credential' 2>/dev/null || true
 HOME_DIR=$HOME/.paseo-captains; mkdir -p "$HOME_DIR" "$HOME/.config/systemd/user"

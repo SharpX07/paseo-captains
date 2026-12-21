@@ -37,6 +37,10 @@ PLUGIN_SOURCE=${PLUGIN_SOURCE:-git:SharpX07/paseo-captains:captains/plugin}
 # The pin: the commit of this checkout unless told otherwise. It must exist on the remote.
 [ -n "$PLUGIN_REF" ] || PLUGIN_REF=$(git -C "$(dirname "$0")" rev-parse HEAD 2>/dev/null) ||
   { echo "pasa --plugin-ref: no hay checkout git del que sacar un ref" >&2; exit 64; }
+# These values go inside single quotes on the remote command line: refuse anything but plain characters.
+for pair in NAME:"$NAME" PORT:"$PORT" IP:"$IP" ROOT:"$ROOT" REPOS:"$REPOS" PLUGIN_REF:"$PLUGIN_REF" PLUGIN_SOURCE:"$PLUGIN_SOURCE"; do
+  [[ ${pair#*:} =~ ^[A-Za-z0-9._/:@+=,\ -]*$ ]] || { echo "${pair%%:*} tiene caracteres no permitidos (comillas u otros): solo letras, dígitos y . _ / : @ + = , - espacio" >&2; exit 64; }
+done
 # Where the daemon listens. A loopback ssh host stays on loopback, anything else goes on the
 # tailnet address of the machine, resolved there; --ip overrides both.
 case $SSH_HOST in localhost | 127.*) : "${IP:=127.0.0.1}" ;; esac
@@ -180,5 +184,5 @@ Flota «$NAME» lista. Para agregarla en la app (Ajustes → Hosts → Agregar):
               cat $DIR/password
               y pégala en el campo de contraseña. No la pegues en chats ni logs.
   Si la app está en otro dispositivo, la dirección debe ser alcanzable desde él (tailnet).
-Por CLI: PASEO_PASSWORD=\$(cat $DIR/password) paseo host add tcp://$LISTEN --label $NAME
+Por CLI: paseo host add "tcp://$LISTEN?password=\$(cat $DIR/password)" --label $NAME
 EOF

@@ -45,7 +45,7 @@ máquina.
 captains/estacion/pc-host.sh pc 100.99.234.81 "SharpX07/harness-sandbox" 6
 ```
 
-Instala la misma versión del CLI de Paseo que este daemon en `~/.local/share/captains/paseo-cli` y clona los repos en `~/captains-repos`. Levanta un daemon propio como servicio de usuario `captains-station`, con home `~/.paseo-captains`, escuchando solo en la IP de la tailnet. Por último lo registra aquí con `captains.station=true`. No toca el Paseo que el PC ya tenga.
+Instala la misma versión del CLI de Paseo que este daemon en `~/.local/share/captains/paseo-cli-<versión>` (una carpeta por versión) y clona los repos en `~/captains-repos`. Levanta un daemon propio como servicio de usuario `captains-station`, con home `~/.paseo-captains`, escuchando solo en la IP de la tailnet. Por último lo registra aquí con `captains.station=true`. No toca el Paseo que el PC ya tenga.
 
 El PC usa sus propias sesiones de Claude Code y gh: no se copia ninguna credencial de esta VM. El script se detiene si falta alguna de las dos. La contraseña del daemon se guarda en `$CAPTAINS_STATE/pc/<host>/password` y en `~/.paseo-captains/daemon.env` del PC, con modo 600, y viaja por stdin, nunca en la línea de comandos remota.
 
