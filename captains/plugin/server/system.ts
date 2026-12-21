@@ -1,4 +1,5 @@
 import type { CaptainsStatus } from "../shared/status";
+import { bitacoraRemotes } from "./bitacora";
 import { hostResources } from "./capitania";
 import type { Crew, PaseoApi } from "./crew";
 import { type Started, status } from "./harness";
@@ -34,6 +35,11 @@ export async function systemStatus(
       busy: station.busy,
       maxMarineros: station.maxMarineros,
     })),
+    privacy: {
+      fleet: settings.fleet.name ?? null,
+      hideBody: settings.notifications.hideBody,
+      bitacoraRemotes: await bitacoraRemotes(base.bitacora.path),
+    },
     config: {
       wakeMode: settings.wake.mode,
       heartbeatMinutes: settings.wake.heartbeatMinutes,

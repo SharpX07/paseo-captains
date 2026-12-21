@@ -1,4 +1,5 @@
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
+import { CAPITAN_PASEO_CLI_DENIED } from "../shared/fleet";
 import type { CaptainsSettings } from "../shared/settings";
 
 type PaseoApi = PluginHandlerContext["paseo"];
@@ -42,6 +43,8 @@ const MARINERO_PASEO_TOOLS_OFF = [
   "respond_to_permission",
   "create_schedule",
   "create_heartbeat",
+  // Lists every connected host, not only this fleet's stations.
+  "list_hosts",
 ];
 
 // The Inspector reads and judges. It runs unattended, so it cannot ask before reading the Bodega
@@ -89,10 +92,14 @@ export async function ensureProfiles(paseo: PaseoApi, settings: CaptainsSettings
         extends: settings.roles.capitan.provider,
         label: "Capitán (Capitanes)",
         description: "Perfil del harness para Capitanes. Lo mantiene el plugin Capitanes.",
-        disallowedTools: [...NO_IN_PROCESS_SUBAGENTS, ...NO_MERGE],
+        disallowedTools: [...NO_IN_PROCESS_SUBAGENTS, ...NO_MERGE, ...CAPITAN_PASEO_CLI_DENIED],
         // Under the Vigía a native subscription would wake the Capitán twice for every event.
+        // list_hosts stays off: stations come from the estaciones tool, filtered by fleet.
         paseoTools: {
-          disabledTools: settings.wake.mode === "vigia" ? ["subscribe_agent"] : [],
+          disabledTools: [
+            "list_hosts",
+            ...(settings.wake.mode === "vigia" ? ["subscribe_agent"] : []),
+          ],
         },
       },
       [PROFILE_IDS.marinero]: marineroProfile(settings),

@@ -82,6 +82,27 @@ El plugin mantiene tres perfiles de proveedor en la configuración del daemon y 
 cada estación. Usa `gh`, con la
 sesión de la máquina, para leer PRs, comentar la guía y mergear.
 
+## Privacidad entre flotas
+
+Una flota es un harness completo en un host (por ejemplo el PC y la VM de la empresa). Entre
+flotas no se cruzan datos. Qué lo garantiza:
+
+- **Push.** Los push salen por el servicio de Expo. Con `notifications.hideBody` (activo por
+  defecto) el cuerpo de las preguntas de `ask_human` y del aviso de presupuesto es genérico; el
+  texto se lee en el Buzón y en Consumo del Puente.
+- **Estaciones.** Con `fleet.name`, lanzar un Marinero exige que la estación declare la misma
+  flota en su metadata (`captains.fleet`). Una estación sin flota o de otra se rechaza con un
+  error, y `estaciones` y la pestaña Sistema solo muestran las de la flota. Sin `fleet.name`
+  nada cambia. Una estación compartida vería las tareas de las dos flotas: no se comparte.
+- **Hosts.** `list_hosts` está desactivado para el Capitán y el Marinero. El Capitán pierde el
+  CLI `paseo` salvo `paseo host` y `paseo plugin` (administrar estaciones y recargar el plugin).
+  Límite conocido: un `serverId` en `create_agent`, `send_agent_prompt`, `get_agent_activity` o
+  `list_agents` se resuelve en el daemon, sin hook que lo vea; el perfil no filtra argumentos.
+  Sin `list_hosts` ni `paseo ls` el agente no descubre ids ajenos, pero no hay un bloqueo duro.
+  Los Marineros de estación se lanzan y escriben con `marinero_estacion*`, que sí comprueban la flota.
+- **Bitácora.** Es un repo local. La pestaña Sistema avisa si tiene un remoto git, que sacaría
+  su historial de la máquina.
+
 ## Créditos
 
 Los personajes vienen de [grok-bot-characters](https://github.com/ThePeeps191/grok-bot-characters)

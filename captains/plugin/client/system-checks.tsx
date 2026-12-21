@@ -210,6 +210,7 @@ function problems(data: CaptainsStatus) {
   if (!data.bitacora.ok) found.push("la Bitácora");
   if (!data.bodega.ok) found.push("la Bodega");
   if (!data.state.ok) found.push("el estado");
+  if (data.privacy && data.privacy.bitacoraRemotes.length > 0) found.push("la privacidad");
   const capacity = data.capacity;
   if (capacity) {
     if (capacity.freeMemoryMb < capacity.minFreeMemoryMb) found.push("la memoria");
@@ -328,6 +329,13 @@ export function SystemChecks({
               detail={data.bitacora.head ?? data.bitacora.detail}
               path={data.bitacora.path}
             />
+            {data.privacy && data.privacy.bitacoraRemotes.length > 0 ? (
+              <Text style={styles.danger}>
+                La Bitácora tiene un remoto git ({data.privacy.bitacoraRemotes.join(", ")}): su
+                historial, con tickets y decisiones, sale de esta máquina. Quítalo con git remote
+                remove si la flota debe quedar aislada.
+              </Text>
+            ) : null}
             <StorageRow
               colors={colors}
               title="Bodega"

@@ -1,0 +1,74 @@
+// Privacy between fleets. A fleet is one whole harness on one host; data does not cross fleets.
+// These functions are pure so the rules can be tested without a daemon.
+
+// Host metadata key a station carries to say which fleet it serves.
+export const FLEET_KEY = "captains.fleet";
+
+export const GENERIC_ASK_BODY = "Abre el Buzón del Puente para leerla.";
+export const GENERIC_BUDGET_BODY = "Abre Consumo en el Puente para ver el motivo.";
+
+// With hideBody the push (it leaves through the Expo push service) carries no harness text.
+export function pushBody(hideBody: boolean, generic: string, text: string): string {
+  return hideBody ? generic : text;
+}
+
+// null when the station may serve this fleet. Without a fleet name nothing is checked.
+export function stationFleetError(
+  fleet: string | undefined,
+  station: { label: string; fleet: string | null },
+): string | null {
+  if (!fleet) return null;
+  if (!station.fleet) {
+    return `La estación ${station.label} no declara flota (metadata ${FLEET_KEY}) y esta flota es «${fleet}». Agrégale ${FLEET_KEY}=${fleet} o usa otra.`;
+  }
+  if (station.fleet !== fleet) {
+    return `La estación ${station.label} es de la flota «${station.fleet}», no de «${fleet}». Las flotas no comparten estaciones.`;
+  }
+  return null;
+}
+
+// A serverId the agent may address: one of this fleet's stations. Omitted means this host.
+export function serverIdAllowed(serverId: string | undefined, stationIds: readonly string[]) {
+  return !serverId || stationIds.includes(serverId);
+}
+
+// The top-level `paseo` commands. The Capitán keeps `host` and `plugin` to administer stations;
+// every other command can address any connected host or agent, so the profile denies it.
+const CLI_COMMANDS = [
+  "ls",
+  "run",
+  "import",
+  "clone",
+  "attach",
+  "logs",
+  "stop",
+  "delete",
+  "send",
+  "inspect",
+  "wait",
+  "archive",
+  "agent",
+  "terminal",
+  "script",
+  "schedule",
+  "heartbeat",
+  "access",
+  "permit",
+  "hub",
+  "workspace",
+  "worktree",
+  "project",
+  "provider",
+  "auth",
+  "pair",
+  "daemon",
+  "restart",
+  "start",
+] as const;
+
+// `paseo --host <id> ...` reaches any host with any command, so the flag is denied too.
+export const CAPITAN_PASEO_CLI_DENIED = [
+  ...CLI_COMMANDS.map((name) => `Bash(paseo ${name}:*)`),
+  "Bash(paseo --host:*)",
+  "Bash(paseo -H:*)",
+];

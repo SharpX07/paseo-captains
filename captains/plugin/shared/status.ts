@@ -40,6 +40,14 @@ export const statusRpc = defineRpc({
         }),
       )
       .optional(),
+    // What keeps this fleet's data on this host.
+    privacy: z
+      .object({
+        fleet: z.string().nullable(),
+        hideBody: z.boolean(),
+        bitacoraRemotes: z.array(z.string()),
+      })
+      .optional(),
     config: z
       .object({
         wakeMode: z.string(),
