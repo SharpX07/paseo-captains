@@ -219,6 +219,7 @@ export interface Ticket {
 }
 
 export const ASK_KINDS = [
+  "contrato",
   "esquema_db",
   "dependencia_externa",
   "decision_producto",
