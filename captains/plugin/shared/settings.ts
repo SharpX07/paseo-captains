@@ -47,12 +47,17 @@ const verificationSchema = z.object({
   ciTimeoutMinutes: z.number().positive().default(30),
 });
 
+// CAPTAINS_ROOT or ~/harness. Only the daemon's plugin process resolves this; the client bundle may
+// have no `process`, and the values it shows always come from the daemon.
+const env = typeof process === "undefined" ? {} : process.env;
+const DEFAULT_ROOT = env.CAPTAINS_ROOT || `${env.HOME ?? "~"}/harness`;
+
 export const captainsSettings = defineSettings({
   id: "captains",
   scope: "host",
   version: 1,
   schema: z.object({
-    root: z.string().min(1).default("/var/harness"),
+    root: z.string().min(1).default(DEFAULT_ROOT),
     // Days the Bodega keeps the artifacts of a closed ticket.
     bodegaRetentionDays: z.number().int().positive().default(30),
     payment: z.enum(["subscription", "api"]).default("subscription"),
