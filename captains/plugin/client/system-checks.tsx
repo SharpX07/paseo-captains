@@ -211,6 +211,9 @@ function problems(data: CaptainsStatus) {
   if (!data.bodega.ok) found.push("la Bodega");
   if (!data.state.ok) found.push("el estado");
   if (data.privacy && data.privacy.bitacoraRemotes.length > 0) found.push("la privacidad");
+  if (data.privacy?.foreignHosts.some((host) => host.severity === "danger")) {
+    found.push("los hosts de otra flota");
+  }
   const capacity = data.capacity;
   if (capacity) {
     if (capacity.freeMemoryMb < capacity.minFreeMemoryMb) found.push("la memoria");
@@ -320,6 +323,16 @@ export function SystemChecks({
                 Sin estaciones conectadas: todos los Marineros corren en esta máquina.
               </Text>
             )}
+            {data.privacy?.foreignHosts.map((host) => (
+              <View key={host.label} style={local.storage}>
+                <View
+                  style={StyleSheet.compose(local.dot, dotColor(toneColor(colors, host.severity)))}
+                />
+                <Text style={host.severity === "danger" ? styles.danger : styles.body}>
+                  {host.label} {host.reason}: no es de esta flota y el daemon puede llegar a él.
+                </Text>
+              </View>
+            ))}
           </Panel>
           <Panel colors={colors} title="Almacenamiento">
             <StorageRow

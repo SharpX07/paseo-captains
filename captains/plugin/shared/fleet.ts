@@ -72,3 +72,39 @@ export const CAPITAN_PASEO_CLI_DENIED = [
   "Bash(paseo --host:*)",
   "Bash(paseo -H:*)",
 ];
+
+// A connected host that is not a station of this fleet. `danger` when it declares another fleet;
+// `warning` when it is not a station at all (for example a personal host on a work daemon).
+export interface ForeignHost {
+  label: string;
+  reason: string;
+  severity: "warning" | "danger";
+}
+
+export function foreignHosts(
+  fleet: string | undefined,
+  hosts: readonly { label: string; metadata: Record<string, string> }[],
+): ForeignHost[] {
+  return hosts.flatMap((host): ForeignHost[] => {
+    if (host.metadata["captains.station"] !== "true") {
+      return [
+        {
+          label: host.label,
+          reason: "no es una estación (falta captains.station=true)",
+          severity: "warning",
+        },
+      ];
+    }
+    const other = host.metadata[FLEET_KEY];
+    if (fleet && other !== fleet) {
+      return [
+        {
+          label: host.label,
+          reason: other ? `es una estación de la flota «${other}»` : `no declara ${FLEET_KEY}`,
+          severity: other ? "danger" : "warning",
+        },
+      ];
+    }
+    return [];
+  });
+}

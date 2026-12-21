@@ -46,6 +46,14 @@ export const statusRpc = defineRpc({
         fleet: z.string().nullable(),
         hideBody: z.boolean(),
         bitacoraRemotes: z.array(z.string()),
+        // Connected hosts that are not stations of this fleet.
+        foreignHosts: z.array(
+          z.object({
+            label: z.string(),
+            reason: z.string(),
+            severity: z.enum(["warning", "danger"]),
+          }),
+        ),
       })
       .optional(),
     config: z

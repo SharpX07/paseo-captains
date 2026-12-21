@@ -100,6 +100,10 @@ flotas no se cruzan datos. Qué lo garantiza:
   `list_agents` se resuelve en el daemon, sin hook que lo vea; el perfil no filtra argumentos.
   Sin `list_hosts` ni `paseo ls` el agente no descubre ids ajenos, pero no hay un bloqueo duro.
   Los Marineros de estación se lanzan y escriben con `marinero_estacion*`, que sí comprueban la flota.
+- **Hosts ajenos.** La pestaña Sistema avisa de los hosts conectados que no son estación de la
+  flota: en amarillo si no son estación o no declaran flota, en rojo si declaran otra. En una
+  flota bien armada el daemon solo registra sus estaciones, así que el `serverId` no puede
+  apuntar a otra flota; el aviso hace visible cuando eso no se cumple.
 - **Bitácora.** Es un repo local. La pestaña Sistema avisa si tiene un remoto git, que sacaría
   su historial de la máquina.
 
