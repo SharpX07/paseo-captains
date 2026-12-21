@@ -35,6 +35,8 @@ import {
 import { PermissionCard } from "./permission-card";
 import type { ChatPermission, PermissionResponse } from "./permission-types";
 import { QuestionCard } from "./question-card";
+import { restoreIntoDraft } from "./queue-model";
+import { QueueTray } from "./queue-tray";
 import { composerHint, resolveSendBehavior, type SendBehavior, sendLabel } from "./send-behavior";
 import { useAttachments } from "./use-attachments";
 import { type SentImage, useChat } from "./use-chat";
@@ -203,6 +205,7 @@ function buildStyles(c: Colors) {
       paddingTop: 8,
       paddingBottom: 16,
     },
+    queueSlot: { width: "100%", maxWidth: COLUMN, alignSelf: "center" },
     composer: {
       width: "100%",
       maxWidth: COLUMN,
@@ -655,6 +658,11 @@ function Composer({
     [draft, items, busy, running, onSend, take, putBack, toast, setDraft],
   );
   const send = useCallback(() => submit(false), [submit]);
+  // A withdrawn queued message comes back to the draft, ahead of what Miguel has typed since.
+  const restore = useCallback(
+    (text: string) => setDraft((current) => restoreIntoDraft(current, text)),
+    [setDraft],
+  );
   const queue = useCallback(() => submit(true), [submit]);
   // Enter sends on a keyboard; Shift+Enter keeps the newline; Ctrl/Cmd+Enter queues.
   const onKeyPress = useCallback(
@@ -673,6 +681,9 @@ function Composer({
   const hint = composerHint(running, permissionCount);
   return (
     <View ref={bar} style={styles.composerBar}>
+      <View style={styles.queueSlot}>
+        <QueueTray colors={colors} agentId={agentId} onRestore={restore} />
+      </View>
       <View style={styles.composer}>
         {busy > 0 ? <Text style={styles.composerHint}>Subiendo adjuntos…</Text> : null}
         {hint ? (
