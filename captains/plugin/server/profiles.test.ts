@@ -28,14 +28,14 @@ async function profiles(roles?: Record<string, unknown>) {
   return { patched, settings, paseo };
 }
 
-const LEAN = { extraArgs: { "setting-sources": "project,local" } };
-
-test("every Claude role drops the user's settings and claude.ai connectors", async () => {
+test("no profile cuts the user's environment", async () => {
   const { patched } = await profiles();
   for (const id of Object.values(PROFILE_IDS)) {
-    assert.deepEqual(patched[id].options, LEAN, id);
-    assert.equal(patched[id].env?.ENABLE_CLAUDEAI_MCP_SERVERS, "false", id);
+    assert.equal(patched[id].options, undefined, id);
+    assert.equal(patched[id].env?.ENABLE_CLAUDEAI_MCP_SERVERS, undefined, id);
   }
+  assert.equal(patched[PROFILE_IDS.marinero].env, undefined);
+  assert.equal(patched[PROFILE_IDS.practico].env, undefined);
 });
 
 test("the Capitán gets the configured context window, by default 170K", async () => {
@@ -62,19 +62,19 @@ test("only the Inspector writes 5-minute cache entries", async () => {
   }
 });
 
-test("a role on another provider gets none of Claude Code's knobs", async () => {
+test("a role on another provider gets none of Claude Code's variables", async () => {
   const { patched } = await profiles({
     practico: { provider: "claude", model: "claude-haiku-5-5" },
-    capitan: { provider: "claude", model: "claude-opus-5-5" },
-    marinero: { provider: "codex", model: "gpt-5" },
-    inspector: { provider: "claude", model: "claude-opus-5-5" },
+    capitan: { provider: "codex", model: "gpt-5" },
+    marinero: { provider: "claude", model: "claude-sonnet-5-5" },
+    inspector: { provider: "codex", model: "gpt-5" },
   });
-  assert.equal(patched[PROFILE_IDS.marinero].extends, "codex");
-  assert.equal(patched[PROFILE_IDS.marinero].env, undefined);
-  assert.equal(patched[PROFILE_IDS.marinero].options, undefined);
+  assert.equal(patched[PROFILE_IDS.capitan].extends, "codex");
+  assert.equal(patched[PROFILE_IDS.capitan].env, undefined);
+  assert.equal(patched[PROFILE_IDS.inspector].env, undefined);
 });
 
-test("a station's Marinero profile is the same lean one", async () => {
+test("a station's Marinero profile is the daemon's one", async () => {
   const { patched, settings } = await profiles();
   let station: Record<string, Profile> = {};
   await ensureStationProfile(

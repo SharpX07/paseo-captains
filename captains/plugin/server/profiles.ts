@@ -58,22 +58,11 @@ const READ_ONLY = ["Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"];
 // profile's disallowed tools and by branch protection.
 const UNATTENDED_MODE: Record<string, string> = { claude: "bypassPermissions" };
 
-// Claude Code loads the user's own environment into every agent: plugins with their skills and
-// SessionStart hooks, claude.ai connectors and their deferred tools, user MCP servers. That is
-// 18 to 40K tokens of context no harness agent uses, written to the cache once per agent and
-// reread on every call. Paseo asks Claude Code for the user, project and local settings sources;
-// a later --setting-sources wins, so this drops `user` and keeps the repo's CLAUDE.md and
-// settings. Credentials live outside settings, and Paseo's tools arrive through the SDK, so both
-// stay. The claude.ai switch covers connectors that come from the account rather than a setting.
-const LEAN_CLAUDE = {
-  options: { extraArgs: { "setting-sources": "project,local" } },
-  env: { ENABLE_CLAUDEAI_MCP_SERVERS: "false" },
-};
-
-// Claude Code's knobs only apply when the role's provider is Claude Code itself.
-function claudeOnly(provider: string, env: Record<string, string> = {}) {
-  if (provider !== "claude") return {};
-  return { options: LEAN_CLAUDE.options, env: { ...LEAN_CLAUDE.env, ...env } };
+// Harness agents load the user's whole environment, like any Paseo agent: Paseo asks Claude Code
+// for the user, project and local settings sources, and the profiles leave that alone. They only
+// add Claude Code variables a role needs, and only when the role runs on Claude Code itself.
+function claudeEnv(provider: string, env: Record<string, string>) {
+  return provider === "claude" ? { env } : {};
 }
 
 // The Capitán gets a smaller context window than its model's, so it compacts sooner.
@@ -91,7 +80,7 @@ export function unattendedMode(provider: string): string | undefined {
   return UNATTENDED_MODE[provider];
 }
 
-// The Práctico has a profile for its environment only; the hooks leave its agents alone.
+// The Práctico's profile only names it in the provider list; the hooks leave its agents alone.
 export function roleForProvider(provider: string): Exclude<ProfileRole, "practico"> | null {
   if (provider === PROFILE_IDS.capitan) return "capitan";
   if (provider === PROFILE_IDS.marinero) return "marinero";
@@ -108,7 +97,6 @@ function marineroProfile(settings: CaptainsSettings) {
     extends: settings.roles.marinero.provider,
     label: "Marinero (Capitanes)",
     description: "Perfil del harness para Marineros. Lo mantiene el plugin Capitanes.",
-    ...claudeOnly(settings.roles.marinero.provider),
     disallowedTools: [...NO_IN_PROCESS_SUBAGENTS, ...NOT_A_REPORT, ...NO_MERGE, ...NO_PASEO_CLI],
     paseoTools: { disabledTools: MARINERO_PASEO_TOOLS_OFF },
   };
@@ -126,7 +114,7 @@ export async function ensureProfiles(paseo: PaseoApi, settings: CaptainsSettings
         extends: settings.roles.capitan.provider,
         label: "Capitán (Capitanes)",
         description: "Perfil del harness para Capitanes. Lo mantiene el plugin Capitanes.",
-        ...claudeOnly(settings.roles.capitan.provider, capitanEnv(settings)),
+        ...claudeEnv(settings.roles.capitan.provider, capitanEnv(settings)),
         disallowedTools: [...NO_IN_PROCESS_SUBAGENTS, ...NO_MERGE, ...NO_PASEO_CLI],
         // Under the Vigía a native subscription would wake the Capitán twice for every event.
         // list_hosts stays off: stations come from the estaciones tool, filtered by fleet.
@@ -142,7 +130,7 @@ export async function ensureProfiles(paseo: PaseoApi, settings: CaptainsSettings
         extends: settings.roles.inspector.provider,
         label: "Inspector (Capitanes)",
         description: "Perfil del harness para el Inspector. Lo mantiene el plugin Capitanes.",
-        ...claudeOnly(settings.roles.inspector.provider, INSPECTOR_ENV),
+        ...claudeEnv(settings.roles.inspector.provider, INSPECTOR_ENV),
         disallowedTools: [...NO_IN_PROCESS_SUBAGENTS, ...READ_ONLY],
         paseoTools: { disabledTools: MARINERO_PASEO_TOOLS_OFF },
       },
@@ -150,7 +138,6 @@ export async function ensureProfiles(paseo: PaseoApi, settings: CaptainsSettings
         extends: settings.roles.practico.provider,
         label: "Práctico (Capitanes)",
         description: "Perfil del harness para el Práctico. Lo mantiene el plugin Capitanes.",
-        ...claudeOnly(settings.roles.practico.provider),
       },
     },
   });
