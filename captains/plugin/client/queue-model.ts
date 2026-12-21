@@ -63,7 +63,13 @@ export function presentQueue(
   };
 }
 
+/** A withdrawn message split for the composer: its text, and the files its `Path:` lines name. */
+export function restoredMessage(text: string): { text: string; paths: string[] } {
+  return splitAttachmentPaths(text);
+}
+
 /** The composer text after a withdrawn message comes back: it goes first, the draft stays. */
 export function restoreIntoDraft(draft: string, restored: string): string {
+  if (!restored) return draft;
   return draft.trim() ? `${restored}\n\n${draft}` : restored;
 }

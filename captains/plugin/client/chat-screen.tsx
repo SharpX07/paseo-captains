@@ -35,7 +35,7 @@ import {
 import { PermissionCard } from "./permission-card";
 import type { ChatPermission, PermissionResponse } from "./permission-types";
 import { QuestionCard } from "./question-card";
-import { restoreIntoDraft } from "./queue-model";
+import { restoredMessage, restoreIntoDraft } from "./queue-model";
 import { QueueTray } from "./queue-tray";
 import { composerHint, resolveSendBehavior, type SendBehavior, sendLabel } from "./send-behavior";
 import { useAttachments } from "./use-attachments";
@@ -633,7 +633,7 @@ function Composer({
     [toast],
   );
   const attachments = useAttachments(captainId, showError);
-  const { busy, items, attach, take, putBack } = attachments;
+  const { busy, items, attach, take, putBack, restore: restoreFiles } = attachments;
   const bar = useRef<View>(null);
   // Files pasted or dropped anywhere on the composer attach, on web and Electron.
   useEffect(() => listenForFiles(bar.current, attach), [attach]);
@@ -658,10 +658,15 @@ function Composer({
     [draft, items, busy, running, onSend, take, putBack, toast, setDraft],
   );
   const send = useCallback(() => submit(false), [submit]);
-  // A withdrawn queued message comes back to the draft, ahead of what Miguel has typed since.
+  // A withdrawn queued message comes back: its text to the draft, ahead of what Miguel has typed
+  // since, and its files as chips.
   const restore = useCallback(
-    (text: string) => setDraft((current) => restoreIntoDraft(current, text)),
-    [setDraft],
+    (message: string) => {
+      const { text, paths } = restoredMessage(message);
+      setDraft((current) => restoreIntoDraft(current, text));
+      if (paths.length > 0) void restoreFiles(paths);
+    },
+    [setDraft, restoreFiles],
   );
   const queue = useCallback(() => submit(true), [submit]);
   // Enter sends on a keyboard; Shift+Enter keeps the newline; Ctrl/Cmd+Enter queues.

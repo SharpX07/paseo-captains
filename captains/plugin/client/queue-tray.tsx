@@ -53,14 +53,7 @@ function buildStyles(c: Colors) {
       alignItems: "center",
       justifyContent: "center",
     },
-    actionDisabled: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
-      alignItems: "center",
-      justifyContent: "center",
-      opacity: 0.4,
-    },
+    dimmed: { opacity: 0.4 },
   });
 }
 
@@ -85,9 +78,11 @@ function Action({
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      style={disabled ? styles.actionDisabled : styles.action}
+      style={styles.action}
     >
-      <Icon name={icon} size={16} color={colors.foregroundMuted} />
+      <View style={disabled ? styles.dimmed : undefined}>
+        <Icon name={icon} size={16} color={colors.foregroundMuted} />
+      </View>
     </Pressable>
   );
 }

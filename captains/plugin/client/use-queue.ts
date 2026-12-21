@@ -1,6 +1,6 @@
 import { usePaseo } from "@getpaseo/plugin/client";
 import type { PaseoAgentQueueItem } from "@getpaseo/client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { presentQueue, type QueueView } from "./queue-model";
 
 const NO_ITEMS: PaseoAgentQueueItem[] = [];
@@ -28,25 +28,35 @@ export function useQueue(agentId: string | null): QueueControls {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const [attempt, setAttempt] = useState(0);
+  // The agent this hook serves right now. A withdraw or promote that settles after the chat
+  // unmounted or moved to another Capitán must not touch the new state.
+  const current = useRef(agentId);
 
   useEffect(() => {
+    current.current = agentId;
     setState({ items: NO_ITEMS, held: false });
     setFailed(false);
+    setBusy(new Set());
     if (!agentId) return undefined;
-    return paseo.agents.ref(agentId).queue.subscribe(
+    const unsubscribe = paseo.agents.ref(agentId).queue.subscribe(
       (next) => {
         setFailed(false);
         setState({ items: next.items, held: next.held });
       },
       { onError: () => setFailed(true) },
     );
+    return () => {
+      current.current = null;
+      unsubscribe();
+    };
   }, [paseo, agentId, attempt]);
 
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
 
-  const markBusy = useCallback((messageId: string, on: boolean) => {
-    setBusy((current) => {
-      const next = new Set(current);
+  const markBusy = useCallback((forAgent: string, messageId: string, on: boolean) => {
+    if (current.current !== forAgent) return;
+    setBusy((held) => {
+      const next = new Set(held);
       if (on) next.add(messageId);
       else next.delete(messageId);
       return next;
@@ -56,12 +66,12 @@ export function useQueue(agentId: string | null): QueueControls {
   const withdraw = useCallback(
     async (messageId: string) => {
       if (!agentId) return null;
-      markBusy(messageId, true);
+      markBusy(agentId, messageId, true);
       try {
         const result = await paseo.agents.ref(agentId).queue.withdraw(messageId);
         return result.withdrawn ? result.item.text : null;
       } finally {
-        markBusy(messageId, false);
+        markBusy(agentId, messageId, false);
       }
     },
     [paseo, agentId, markBusy],
@@ -70,12 +80,12 @@ export function useQueue(agentId: string | null): QueueControls {
   const promote = useCallback(
     async (messageId: string) => {
       if (!agentId) return false;
-      markBusy(messageId, true);
+      markBusy(agentId, messageId, true);
       try {
         const result = await paseo.agents.ref(agentId).queue.promote(messageId, "steer");
         return result.promoted;
       } finally {
-        markBusy(messageId, false);
+        markBusy(agentId, messageId, false);
       }
     },
     [paseo, agentId, markBusy],
