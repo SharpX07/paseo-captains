@@ -42,7 +42,7 @@ function usageRows(file: string) {
   return rows.map((row) => Object.fromEntries(Object.entries(row)));
 }
 
-test("an existing database gains the usage columns, notes and diff_hash without losing rows", () => {
+test("an existing database gains the usage columns without losing rows", () => {
   const file = freshFile();
   new State(file).close();
   // Roll the file back to the version before this change, with a usage row written then.
@@ -50,12 +50,9 @@ test("an existing database gains the usage columns, notes and diff_hash without 
   const version = (db.prepare("PRAGMA user_version").get() as { user_version: number })
     .user_version;
   db.exec(`
-    DROP INDEX captain_notes_pending;
-    DROP TABLE captain_notes;
     ALTER TABLE usage DROP COLUMN fresh_input_tokens;
     ALTER TABLE usage DROP COLUMN cache_read_tokens;
     ALTER TABLE usage DROP COLUMN cache_creation_tokens;
-    ALTER TABLE inspections DROP COLUMN diff_hash;
     PRAGMA user_version = ${version - 1};
     INSERT INTO usage (agent_id, role, at, input_tokens, output_tokens, cost_usd)
       VALUES ('old', 'capitan', '2026-12-20T00:00:00.000Z', 500, 5, 0.1);

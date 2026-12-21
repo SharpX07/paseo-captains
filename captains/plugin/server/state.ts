@@ -137,13 +137,9 @@ const MIGRATIONS: string[] = [
   ALTER TABLE captains ADD COLUMN read_at TEXT;
   ALTER TABLE captains ADD COLUMN retired_at TEXT;
   `,
-  // usage: input_tokens stays fresh plus cache read, as before; the parts go in their own columns.
   // diff_hash: fingerprint of the diffs a round inspected, so a rebase that leaves them as they
   // were keeps the approval. captain_notes: news for a Capitán's next turn that must not wake it.
   `
-  ALTER TABLE usage ADD COLUMN fresh_input_tokens INTEGER NOT NULL DEFAULT 0;
-  ALTER TABLE usage ADD COLUMN cache_read_tokens INTEGER NOT NULL DEFAULT 0;
-  ALTER TABLE usage ADD COLUMN cache_creation_tokens INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE inspections ADD COLUMN diff_hash TEXT;
   CREATE TABLE captain_notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -153,6 +149,13 @@ const MIGRATIONS: string[] = [
     delivered_at TEXT
   );
   CREATE INDEX captain_notes_pending ON captain_notes(captain_id) WHERE delivered_at IS NULL;
+  `,
+  // input_tokens stays fresh plus cache read, as the budgets read it; the parts get their own
+  // columns.
+  `
+  ALTER TABLE usage ADD COLUMN fresh_input_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE usage ADD COLUMN cache_read_tokens INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE usage ADD COLUMN cache_creation_tokens INTEGER NOT NULL DEFAULT 0;
   `,
 ];
 
