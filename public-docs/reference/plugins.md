@@ -2470,9 +2470,10 @@ core controls stay inline first and plugin icons overflow right-to-left into the
 menu when the icon line runs out of room. Check `!client.addSidebarFooterIcon` before registering if
 the plugin targets older clients and keep a header or footer row fallback there.
 
-With the plugin on several hosts, an item renders from the host of the screen the app shows. Off a
-host's screens, it uses the host last picked in one of the plugin's screens or last opened from one
-of its items, else the first host.
+With the plugin on several hosts, a header item renders once per host, under the host's label. A
+host that is offline is dimmed with its status, and its item does not respond to presses. A footer
+item renders from the host of the screen the app shows. Off a host's screens, it uses the host last
+picked in one of the plugin's screens or last opened from one of its items, else the first host.
 
 `Component` receives `PluginSidebarItemProps`:
 

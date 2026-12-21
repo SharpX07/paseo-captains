@@ -12,6 +12,7 @@ import {
   isPluginSidebarFooterIcon,
   scopePluginSidebarFooterGroup,
   selectPluginSidebarTarget,
+  splitPluginSidebarGroupByHost,
 } from "./sidebar-groups";
 
 function installed(
@@ -151,5 +152,35 @@ describe("selectPluginSidebarTarget", () => {
   it("keeps a legacy row's host under its own key", () => {
     rememberPluginContributionHost(legacySidebarItemHostKey("legacy-row", "entry"), "host-b");
     expect(hostsOf("header", "legacy-row")).toEqual(["host-b", "host-a"]);
+  });
+});
+describe("splitPluginSidebarGroupByHost", () => {
+  it("returns one group per host, in host order, for an item on several hosts", () => {
+    const [group] = groupPluginSidebarItems(
+      [installed("host-a", "main", [], "split"), installed("host-b", "main", [], "split")],
+      "header",
+    );
+    const split = splitPluginSidebarGroupByHost(group!);
+
+    expect(split.map((part) => part.targets[0]?.plugin.serverId)).toEqual(["host-a", "host-b"]);
+    expect(split.map((part) => part.targets.length)).toEqual([1, 1]);
+    expect(split.every((part) => part.key === group!.key)).toBe(true);
+  });
+
+  it("splits a legacy row the same way", () => {
+    const legacy = [{ id: "entry", title: "Legacy", icon: "Blocks", surface: "surface" }];
+    const row = groupPluginSidebarItems(
+      [
+        installed("host-a", "main", legacy, "split-l"),
+        installed("host-b", "main", legacy, "split-l"),
+      ],
+      "header",
+    ).find((group) => group.kind === "legacy");
+    expect(splitPluginSidebarGroupByHost(row as never)).toHaveLength(2);
+  });
+
+  it("leaves a single installation untouched", () => {
+    const [group] = groupPluginSidebarItems([installed("host-a", "main", [], "one")], "header");
+    expect(splitPluginSidebarGroupByHost(group!)).toEqual([group]);
   });
 });

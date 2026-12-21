@@ -30,10 +30,12 @@ import {
 import { hostIdFromPathname } from "../routes";
 import {
   selectPluginSidebarTarget,
+  splitPluginSidebarGroupByHost,
   type PluginFooterSidebarGroup,
   type PluginSidebarGroup,
   type PluginSidebarTarget,
 } from "../sidebar-groups";
+import { PluginHostHeading } from "../sidebar-view/host-section";
 import { currentPluginScreen } from "../surface-contribution";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { toPluginTheme } from "../theme";
@@ -67,6 +69,8 @@ interface PluginSidebarItemEntryProps {
   onBeforeNavigate?: () => void;
   /** How its kit rows draw. A header item draws as rows and a footer item inline by default. */
   presentation?: SidebarItemPresentation;
+  /** The row is one host's copy of an item drawn per host, so it dims when that host is down. */
+  perHost?: boolean;
 }
 
 type PluginSidebarItemHostProps = Omit<PluginSidebarItemEntryProps, "group"> & {
@@ -79,8 +83,27 @@ type PluginSidebarItemHostProps = Omit<PluginSidebarItemEntryProps, "group"> & {
  * `addSidebarItem` group renders the app's own row.
  */
 export function PluginSidebarItem({ group, ...props }: PluginSidebarItemEntryProps) {
+  if (group.kind !== "footer" && props.section === "header" && group.targets.length > 1) {
+    // One row per host, each under its host's heading, so a dead host cannot stand in for a live one.
+    return (
+      <>
+        {splitPluginSidebarGroupByHost(group).map((hostGroup) => (
+          <View key={hostGroup.targets[0].plugin.serverId} testID="plugin-sidebar-host-group">
+            <PluginHostHeading serverId={hostGroup.targets[0].plugin.serverId} />
+            <PluginSidebarItem {...props} group={hostGroup} perHost />
+          </View>
+        ))}
+      </>
+    );
+  }
   if (group.kind === "legacy") {
-    return <LegacyPluginSidebarRow group={group} onBeforeNavigate={props.onBeforeNavigate} />;
+    return (
+      <LegacyPluginSidebarRow
+        group={group}
+        onBeforeNavigate={props.onBeforeNavigate}
+        perHost={props.perHost}
+      />
+    );
   }
   return <ThemedPluginSidebarItem {...props} group={group} uniProps={pluginThemeMapping} />;
 }
@@ -91,6 +114,7 @@ function PluginSidebarItemHost({
   fallbackAnchorRef,
   onBeforeNavigate,
   presentation = section === "footer" ? "inline" : "row",
+  perHost = false,
   theme,
 }: PluginSidebarItemHostProps & { theme: PluginTheme }) {
   const pathname = usePathname();
@@ -104,7 +128,7 @@ function PluginSidebarItemHost({
       ? group.target
       : selectPluginSidebarTarget(group, hostIdFromPathname(pathname));
   // With one installation nothing changes: the row is never dimmed.
-  const unreachable = serverIds.length > 1 && !isHostReachable(target.plugin.serverId);
+  const unreachable = (perHost || serverIds.length > 1) && !isHostReachable(target.plugin.serverId);
   const content = (
     <PluginSidebarItemTargetHost
       key={`${target.plugin.serverId}:${target.item.id}`}

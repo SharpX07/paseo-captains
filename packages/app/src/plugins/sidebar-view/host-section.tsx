@@ -6,6 +6,27 @@ import { HostStatusDot } from "@/components/host-status-dot";
 import { useHostRuntimeConnectionStatus, useHosts } from "@/runtime/host-runtime";
 import { hostStatusLabelKey, isHostConnectionReachable } from "./catalog";
 
+/** A host's status dot, label and connection status. Dimmed while the host is unreachable. */
+export function PluginHostHeading({ serverId }: { serverId: string }) {
+  const { t } = useTranslation();
+  const hosts = useHosts();
+  const status = useHostRuntimeConnectionStatus(serverId);
+  const statusLabelKey = hostStatusLabelKey(status);
+  const label = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
+  return (
+    <View
+      style={[styles.header, !isHostConnectionReachable(status) && styles.dimmed]}
+      testID={`plugin-host-heading-${serverId}`}
+    >
+      <HostStatusDot serverId={serverId} />
+      <Text style={styles.label} numberOfLines={1}>
+        {label}
+      </Text>
+      {statusLabelKey ? <Text style={styles.status}>{t(statusLabelKey)}</Text> : null}
+    </View>
+  );
+}
+
 /** One host's copy of a sidebar view. A host the app cannot reach is dimmed and its view is not mounted. */
 export function SidebarViewHostSection({
   serverId,
@@ -14,24 +35,13 @@ export function SidebarViewHostSection({
   serverId: string;
   children: ReactNode;
 }) {
-  const { t } = useTranslation();
-  const hosts = useHosts();
-  const status = useHostRuntimeConnectionStatus(serverId);
-  const reachable = isHostConnectionReachable(status);
-  const statusLabelKey = hostStatusLabelKey(status);
-  const label = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
+  const reachable = isHostConnectionReachable(useHostRuntimeConnectionStatus(serverId));
   return (
     <View
       style={[styles.section, reachable ? styles.reachable : styles.unreachable]}
       testID={`plugin-sidebar-view-host-${serverId}`}
     >
-      <View style={styles.header}>
-        <HostStatusDot serverId={serverId} />
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-        {statusLabelKey ? <Text style={styles.status}>{t(statusLabelKey)}</Text> : null}
-      </View>
+      <PluginHostHeading serverId={serverId} />
       {reachable ? <View style={styles.body}>{children}</View> : null}
     </View>
   );
@@ -40,7 +50,8 @@ export function SidebarViewHostSection({
 const styles = StyleSheet.create((theme) => ({
   section: { flexShrink: 1, flexGrow: 1, minHeight: 0 },
   reachable: { flexBasis: 0 },
-  unreachable: { flexGrow: 0, opacity: 0.5 },
+  unreachable: { flexGrow: 0 },
+  dimmed: { opacity: 0.5 },
   header: {
     flexDirection: "row",
     alignItems: "center",
