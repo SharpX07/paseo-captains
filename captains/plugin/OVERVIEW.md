@@ -116,13 +116,17 @@ captains/fleet/install.sh <ssh-host> <nombre> [--root RUTA] [--port PUERTO] [--i
   lo dice y sale con error; el plugin instalado no cambia.
 - **CLI de Paseo:** cada versión va en `~/.local/share/captains/paseo-cli-<versión>`, también en
   `pc-host.sh`: ninguna instalación reescribe el CLI de otra, que puede estar corriendo.
+- **Clones:** `--repos` se clona en `~/captains-repos-<nombre>` (o `--repo-dir RUTA`), una carpeta por
+  flota, para que dos flotas en la misma máquina no compartan clones ni worktrees. `pc-host.sh`
+  sigue usando `~/captains-repos`.
 - **Variables:** `PASEO_VERSION` fija la versión del CLI (si no, la lee de `paseo --version`) y
   `SSH_OPTS` añade opciones a cada llamada ssh.
 - **Al terminar** imprime cómo agregar el host en la app, sin la contraseña.
 - **Desinstalar:** `captains/fleet/uninstall.sh <ssh-host> <nombre> [--purge-root]` (rechaza otras opciones) borra el servicio y
-  el `PASEO_HOME`; la raíz queda salvo con `--purge-root`. Deja a propósito lo que comparte con
-  otras flotas y con `pc-host.sh`: linger, el `credential.helper` global de git, los clones de
-  `~/captains-repos` y las carpetas `paseo-cli-<versión>`.
+  el `PASEO_HOME`; la raíz queda salvo con `--purge-root`. Los clones de la flota
+  (`~/captains-repos-<nombre>`) tampoco se borran, porque pueden tener worktrees con trabajo sin
+  subir: bórralos a mano. Deja a propósito lo que comparte con
+  otras flotas y con `pc-host.sh`: linger, el `credential.helper` global de git, las carpetas `paseo-cli-<versión>`.
 
 Los scripts de `captains/estacion` usan `CAPTAINS_STATE` (por defecto `~/harness`) y `uname -m`.
 
