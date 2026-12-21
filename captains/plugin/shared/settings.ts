@@ -16,12 +16,12 @@ const roleSchema = z.object({
   model: z.string().min(1),
 });
 
-// Claude Code compacts the Capitán near its model's whole window (400K on Opus), and every call
-// rereads that context. This is the window Claude Code compacts against
-// (CLAUDE_CODE_AUTO_COMPACT_WINDOW); it compacts about 33K before it. Claude Code ignores values
-// under 100K. Null leaves Claude Code's own window.
+// The context window Claude Code gives the Capitán (CLAUDE_CODE_AUTO_COMPACT_WINDOW). Without it
+// Claude Code compacts near the model's whole window (400K on Opus), and every call rereads that
+// context. Claude Code compacts 33K below this window, so 170K compacts near 137K. It ignores values
+// under 100K. Null leaves the model's window.
 const capitanRoleSchema = roleSchema.extend({
-  autoCompactTokens: z.number().int().min(100_000).nullable().default(140_000),
+  contextWindowTokens: z.number().int().min(100_000).nullable().default(170_000),
 });
 
 // A null limit means no limit. The unit of each limit follows `mode`.
@@ -93,7 +93,7 @@ export const captainsSettings = defineSettings({
       })
       .default({
         practico: { provider: "claude", model: "claude-haiku-5-5" },
-        capitan: { provider: "claude", model: "claude-opus-5-5", autoCompactTokens: 140_000 },
+        capitan: { provider: "claude", model: "claude-opus-5-5", contextWindowTokens: 170_000 },
         marinero: { provider: "claude", model: "claude-sonnet-5-5" },
         inspector: { provider: "claude", model: "claude-opus-5-5" },
       }),

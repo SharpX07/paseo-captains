@@ -76,9 +76,9 @@ function claudeOnly(provider: string, env: Record<string, string> = {}) {
   return { options: LEAN_CLAUDE.options, env: { ...LEAN_CLAUDE.env, ...env } };
 }
 
-// The Capitán compacts against a smaller window than its model's.
+// The Capitán gets a smaller context window than its model's, so it compacts sooner.
 function capitanEnv(settings: CaptainsSettings): Record<string, string> {
-  const tokens = settings.roles.capitan.autoCompactTokens;
+  const tokens = settings.roles.capitan.contextWindowTokens;
   return tokens ? { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(tokens) } : {};
 }
 
