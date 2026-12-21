@@ -22,8 +22,8 @@ import { CaptainPanel } from "./captain-panel";
 import type { OpenScreen } from "./captains";
 import { ChatControls } from "./chat-controls";
 import { type ChatRow, clockTime } from "./chat-model";
-import { usePublishGestures } from "./character-gestures";
 import { CaptainAvatar, headerStatus, type Look, lookFor } from "./character";
+import { usePublishGestures } from "./character-gestures";
 import type { Colors } from "./kit";
 import {
   type CaptainOverview,

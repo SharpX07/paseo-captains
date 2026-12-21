@@ -84,8 +84,6 @@ export interface CharacterHandle {
   update(options: CharacterOptions): void;
   /** Plays a one-shot move. It runs over the current state and ends back in it. */
   play(gesture: Gesture): void;
-  /** Looks toward (x, y), each -1..1, for `hold` seconds; the autonomous glances resume after. */
-  look(x: number, y: number, hold?: number): void;
   /** While on, the eyes follow the pointer; off hands them back to the autonomous glances. */
   followPointer(active: boolean): void;
   destroy(): void;
@@ -133,9 +131,6 @@ export function mountCharacter(node: unknown, options: CharacterOptions): Charac
           bot.surprise();
           break;
       }
-    },
-    look(x, y, hold = FOLLOW_HOLD_SECONDS) {
-      bot.look(x, y, hold);
     },
     followPointer(active) {
       if (!active) {

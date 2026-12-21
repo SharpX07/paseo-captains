@@ -5,8 +5,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { AskView } from "../shared/rpc";
 import { plainPreview } from "./chat-model";
 import { CaptainAvatar, type Look, lookFor, lookLabel } from "./character";
-import { Badge, type Colors } from "./kit";
 import { usePublishGestures } from "./character-gestures";
+import { Badge, type Colors } from "./kit";
 import { type CaptainOverview, isUnread, pendingAsks, shortName, useOverview } from "./overview";
 
 const AVATAR = 38;

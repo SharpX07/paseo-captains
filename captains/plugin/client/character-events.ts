@@ -63,15 +63,13 @@ export function snapshotOf(overview: OverviewLike): OverviewSnapshot {
   return { captains };
 }
 
-// A Marinero that was working and now is not, and how it ended.
+// A Marinero seen working that now is not, and how it ended. One that first shows up already ended
+// is not counted: a trimmed or unarchived list would otherwise replay old news.
 function marineroEnded(prev: ReadonlyMap<string, MarineroStatus>, next: CaptainSnapshot) {
   let finished = false;
   let failed = false;
   for (const [id, status] of next.marineros) {
-    const before = prev.get(id);
-    if (before === status || status === "trabajando") continue;
-    // One that appears already ended was working between two polls.
-    if (before !== undefined && before !== "trabajando") continue;
+    if (prev.get(id) !== "trabajando" || status === "trabajando") continue;
     if (status === "sin_reporte") failed = true;
     else finished = true;
   }
@@ -88,9 +86,11 @@ function ticketMerged(prev: CaptainSnapshot, next: CaptainSnapshot) {
   return false;
 }
 
-function inspectorRejected(prev: CaptainSnapshot, next: CaptainSnapshot) {
+// A new Inspector round that ended in a rejection or an error.
+function inspectorFailed(prev: CaptainSnapshot, next: CaptainSnapshot) {
   for (const [id, key] of next.inspections) {
-    if (key.endsWith(":rechazado") && prev.inspections.get(id) !== key) return true;
+    const failed = key.endsWith(":rechazado") || key.endsWith(":error");
+    if (failed && prev.inspections.get(id) !== key) return true;
   }
   return false;
 }
@@ -103,7 +103,9 @@ function hasNewAsk(prev: CaptainSnapshot, next: CaptainSnapshot) {
 function eventsFor(prev: CaptainSnapshot, next: CaptainSnapshot): Set<Gesture> {
   const found = new Set<Gesture>();
   const crew = marineroEnded(prev.marineros, next);
-  if (crew.failed || inspectorRejected(prev, next)) found.add("shake");
+  if (crew.failed || inspectorFailed(prev, next)) found.add("shake");
+  // The overview says only what the Capitán waits on, not how many requests: a second permission
+  // while the first is still pending looks the same and plays nothing.
   if (hasNewAsk(prev, next) || (next.waitingOn !== null && next.waitingOn !== prev.waitingOn)) {
     found.add("surprise");
   }
