@@ -81,9 +81,22 @@ Bajo la raíz configurada (por defecto `$CAPTAINS_ROOT` o `~/harness`):
 | `attachments/`         | Adjuntos del chat, por Capitán, con el nombre saneado                   |
 | `state/harness.sqlite` | Estado: Capitanes, tickets, Asks, Marineros, rondas y consumo           |
 
-El plugin mantiene tres perfiles de proveedor en la configuración del daemon y el del Marinero en
-cada estación. Usa `gh`, con la
-sesión de la máquina, para leer PRs, comentar la guía y mergear.
+El plugin usa `gh`, con la sesión de la máquina, para leer PRs, comentar la guía y mergear.
+
+## Perfiles
+
+El plugin mantiene un perfil de proveedor por rol (`captains-capitan`, `-marinero`, `-inspector`,
+`-practico`) en la configuración del daemon, y el del Marinero en cada estación. Cuando el rol corre
+en Claude Code, el perfil le quita el entorno del usuario: la fuente de ajustes `user` (plugins con
+sus skills y hooks, servidores MCP del usuario) y los conectores de claude.ai. Eso son 18 a 40 mil
+tokens por agente que ninguno usa. Las credenciales de Claude Code y las herramientas de Paseo no
+dependen de esos ajustes y se conservan; el `env` de `~/.claude/settings.json` no llega.
+
+- **Capitán.** Compacta contra una ventana de `roles.capitan.autoCompactTokens` (140 mil por
+  defecto; `null` deja la del modelo). Claude Code compacta unos 33 mil antes y no acepta menos de
+  100 mil.
+- **Inspector.** Escribe la caché a 5 minutos, que cuesta la mitad que la de 1 hora: su agente vive
+  de 1 a 3 minutos.
 
 ## Instalar una flota
 
