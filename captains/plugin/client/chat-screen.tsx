@@ -31,11 +31,11 @@ import {
   useMarkRead,
   useOverview,
 } from "./overview";
-import type { PermissionResponse } from "./permission-types";
+import type { ChatPermission, PermissionResponse } from "./permission-types";
 import { QuestionCard } from "./question-card";
 import { composerHint, resolveSendBehavior, type SendBehavior, sendLabel } from "./send-behavior";
 import { useAttachments } from "./use-attachments";
-import { type ChatPermission, type SentImage, useChat } from "./use-chat";
+import { type SentImage, useChat } from "./use-chat";
 import { canAttachFiles, listenForFiles } from "./web";
 
 const AVATAR = 30;
@@ -762,9 +762,6 @@ function Composer({
   );
 }
 
-const ALLOW: PermissionResponse = { behavior: "allow" };
-const DENY: PermissionResponse = { behavior: "deny" };
-
 function PermissionCard({
   styles,
   permission,
@@ -782,8 +779,8 @@ function PermissionCard({
       ),
     [onRespond, permission.id, toast],
   );
-  const allow = useCallback(() => void answer(ALLOW), [answer]);
-  const deny = useCallback(() => void answer(DENY), [answer]);
+  const allow = useCallback(() => void answer({ behavior: "allow" }), [answer]);
+  const deny = useCallback(() => void answer({ behavior: "deny" }), [answer]);
   return (
     <View style={styles.permission}>
       <Text style={styles.permissionTitle}>

@@ -84,14 +84,6 @@ export function isAnswered(
   return question.allowEmpty;
 }
 
-export function allAnswered(
-  questions: readonly QuestionItem[],
-  selections: Selections,
-  others: OtherTexts,
-): boolean {
-  return questions.every((question, index) => isAnswered(question, index, selections, others));
-}
-
 function answerFor(
   question: QuestionItem,
   selected: ReadonlySet<number> | undefined,

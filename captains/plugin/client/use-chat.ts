@@ -4,8 +4,6 @@ import { buildChat, type ChatEntry, type PendingMessage, settlePending } from ".
 import type { ChatPermission, PermissionResponse } from "./permission-types";
 import type { SendBehavior } from "./send-behavior";
 
-export type { ChatPermission } from "./permission-types";
-
 const TAIL = 200;
 const NO_PERMISSIONS: ChatPermission[] = [];
 const POLL_MS = 8_000;
