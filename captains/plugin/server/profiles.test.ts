@@ -38,16 +38,16 @@ test("every Claude role drops the user's settings and claude.ai connectors", asy
   }
 });
 
-test("the Capitán compacts against the configured window, by default 140K", async () => {
+test("the Capitán gets the configured context window, by default 170K", async () => {
   const { patched } = await profiles();
-  assert.equal(patched[PROFILE_IDS.capitan].env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW, "140000");
+  assert.equal(patched[PROFILE_IDS.capitan].env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW, "170000");
   assert.equal(patched[PROFILE_IDS.marinero].env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW, undefined);
 });
 
 test("a null window leaves Claude Code's own", async () => {
   const { patched } = await profiles({
     practico: { provider: "claude", model: "claude-haiku-5-5" },
-    capitan: { provider: "claude", model: "claude-opus-5-5", autoCompactTokens: null },
+    capitan: { provider: "claude", model: "claude-opus-5-5", contextWindowTokens: null },
     marinero: { provider: "claude", model: "claude-sonnet-5-5" },
     inspector: { provider: "claude", model: "claude-opus-5-5" },
   });
@@ -95,7 +95,7 @@ test("the Práctico runs on its own profile", async () => {
   assert.equal(providerFor(settings, "practico"), "captains-practico/claude-haiku-5-5");
 });
 
-test("an old settings file without autoCompactTokens gets the default", () => {
+test("an old settings file without contextWindowTokens gets the default", () => {
   const settings = captainsSettings.schema.parse({
     roles: {
       practico: { provider: "claude", model: "claude-haiku-5-5" },
@@ -104,5 +104,5 @@ test("an old settings file without autoCompactTokens gets the default", () => {
       inspector: { provider: "claude", model: "claude-opus-5-5" },
     },
   });
-  assert.equal(settings.roles.capitan.autoCompactTokens, 140_000);
+  assert.equal(settings.roles.capitan.contextWindowTokens, 170_000);
 });
