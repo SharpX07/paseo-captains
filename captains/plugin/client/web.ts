@@ -4,6 +4,7 @@ import GrokBot, { type GrokBotState } from "./vendor/grokbot.js";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 declare const window: {
+  matchMedia(query: string): { matches: boolean };
   open(url: string, target: string, features: string): unknown;
   addEventListener(
     type: "pointermove",
@@ -232,4 +233,12 @@ export function listenForEscape(onEscape: () => void) {
   };
   window.addEventListener("keydown", onKeyDown, true);
   return () => window.removeEventListener("keydown", onKeyDown, true);
+}
+
+// Hover exists only where a mouse-like pointer drives the UI. A touch-first browser (iPad Safari)
+// is web yet cannot hover, so ask the pointer, not the platform. Paseo's own `useRevealsWithoutHover`
+// asks the same media query; the plugin SDK does not expose it. Native has no hover events.
+export function hasFinePointer(): boolean {
+  if (Platform.OS !== "web" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 }

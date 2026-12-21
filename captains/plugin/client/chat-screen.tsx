@@ -3,7 +3,6 @@ import { Icon, Markdown, TextInput, useToast } from "@getpaseo/plugin/client/ui"
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -28,6 +27,7 @@ import { type ChatRow, clockTime } from "./chat-model";
 import { CaptainAvatar, headerStatus, type Look, lookFor } from "./character";
 import { usePublishGestures } from "./character-gestures";
 import type { Colors } from "./kit";
+import { CopyableRow } from "./message-copy";
 import {
   type CaptainOverview,
   errorText,
@@ -42,10 +42,13 @@ import { QuestionCard } from "./question-card";
 import { restoredMessage, restoreIntoDraft } from "./queue-model";
 import { QueueTray } from "./queue-tray";
 import { composerHint, resolveSendBehavior, type SendBehavior, sendLabel } from "./send-behavior";
+import { TaskPill } from "./task-pill";
+import type { TaskRow } from "./task-model";
 import { useAttachments } from "./use-attachments";
 import { type SentImage, useChat } from "./use-chat";
 import { useCommandMenu } from "./use-command-menu";
 import { useDraft } from "./use-draft";
+import { useKeyboardPane } from "./use-keyboard-inset";
 import { canAttachFiles, listenForFiles } from "./web";
 
 const AVATAR = 30;
@@ -319,7 +322,7 @@ function Message({
     return (
       <>
         {row.first ? <View style={styles.runStart} /> : null}
-        <View style={styles.rowRight}>
+        <CopyableRow colors={colors} text={row.text} mine style={styles.rowRight}>
           <View style={row.pending ? StyleSheet.compose(shape, styles.pending) : shape}>
             {sent.text ? (
               <Text selectable style={styles.textMine}>
@@ -328,14 +331,14 @@ function Message({
             ) : null}
             <SentAttachments colors={colors} paths={sent.paths} />
           </View>
-        </View>
+        </CopyableRow>
       </>
     );
   }
   return (
     <>
       {row.first ? <View style={styles.runStart} /> : null}
-      <View style={styles.rowLeft}>
+      <CopyableRow colors={colors} text={row.text} mine={false} style={styles.rowLeft}>
         <View style={styles.avatarSlot}>
           {row.last ? (
             <CaptainAvatar shape={look.shape} color={look.color} state="idle" size={AVATAR} />
@@ -344,7 +347,7 @@ function Message({
         <View style={shape}>
           <Markdown>{row.text}</Markdown>
         </View>
-      </View>
+      </CopyableRow>
     </>
   );
 }
@@ -632,6 +635,7 @@ function Composer({
   agentId,
   running,
   permissionCount,
+  tasks,
   onSend,
 }: {
   styles: Styles;
@@ -641,6 +645,7 @@ function Composer({
   agentId: string | null;
   running: boolean;
   permissionCount: number;
+  tasks: readonly TaskRow[];
   onSend: (text: string, behavior: SendBehavior, images?: SentImage[]) => Promise<void>;
 }) {
   const toast = useToast();
@@ -725,6 +730,7 @@ function Composer({
   return (
     <View ref={bar} style={styles.composerBar}>
       <View style={styles.queueSlot}>
+        <TaskPill colors={colors} tasks={tasks} />
         <QueueTray colors={colors} agentId={agentId} onRestore={restore} />
         <CommandMenu colors={colors} menu={menu} />
       </View>
@@ -830,6 +836,8 @@ function Transcript({
   const follow = useCallback(() => {
     if (pinned.current) scroll.current?.scrollToEnd({ animated: false });
   }, []);
+  // Only phones resize the list for the keyboard; web and desktop keep following content growth alone.
+  const followOnLayout = Platform.OS === "web" ? undefined : follow;
   const lastRow = rows.at(-1);
   const typing = running && !(lastRow?.kind === "message" && lastRow.from === "captain");
   return (
@@ -840,6 +848,7 @@ function Transcript({
       onScroll={onScroll}
       scrollEventThrottle={64}
       onContentSizeChange={follow}
+      onLayout={followOnLayout}
     >
       {loaded && rows.length === 0 ? (
         <View style={styles.empty}>
@@ -927,6 +936,7 @@ function CaptainChat({
   const [panelOpen, setPanelOpen] = useState(!compact);
   const togglePanel = useCallback(() => setPanelOpen((value) => !value), []);
   const closePanel = useCallback(() => setPanelOpen(false), []);
+  const keyboard = useKeyboardPane(styles.chatPane, !(compact && panelOpen));
   const agentId = captain.agentId;
   const onDetail = useCallback(
     () => openScreen({ screenId: "captain", params: { id: captain.id } }),
@@ -974,10 +984,7 @@ function CaptainChat({
   if (compact && panelOpen) return <View style={styles.screen}>{panel}</View>;
   return (
     <View style={styles.split}>
-      <KeyboardAvoidingView
-        style={styles.chatPane}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+      <View ref={keyboard.ref} style={keyboard.style} onLayout={keyboard.onLayout}>
         <Header
           styles={styles}
           colors={colors}
@@ -1014,9 +1021,10 @@ function CaptainChat({
           agentId={agentId}
           running={chat.running}
           permissionCount={chat.permissions.length}
+          tasks={chat.tasks}
           onSend={chat.send}
         />
-      </KeyboardAvoidingView>
+      </View>
       {panelOpen ? <View style={styles.sidePane}>{panel}</View> : null}
     </View>
   );
