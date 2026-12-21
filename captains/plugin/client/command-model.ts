@@ -65,10 +65,7 @@ export function rankCommands(commands: readonly SlashCommand[], query: string): 
 
 /** Arrow keys wrap around, as Paseo's `getNextActiveIndex`. */
 export function nextIndex(current: number, count: number, key: "ArrowUp" | "ArrowDown"): number {
-  if (count <= 0) return -1;
-  if (current < 0) return key === "ArrowDown" ? 0 : count - 1;
-  const at = current % count;
-  return key === "ArrowDown" ? (at + 1) % count : (at - 1 + count) % count;
+  return key === "ArrowDown" ? (current + 1) % count : (current - 1 + count) % count;
 }
 
 /** The text after picking: `/name ` in place of what was typed, as Paseo's `insertPickedToken`. */

@@ -1,21 +1,18 @@
 import { usePaseo } from "@getpaseo/plugin/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import type { SlashCommand } from "./command-model";
 
 // Paseo's cache policy for an agent's commands (packages/app/src/agent-commands/cache/index.ts).
 const STALE_MS = 600_000;
 const KEPT_MS = 1_800_000;
 const RETRIES = 3;
-const LOADING_REVEAL_MS = 300;
 
 const commandsKey = (agentId: string | null) => ["captains", "commands", agentId] as const;
 
 export interface Commands {
   commands: readonly SlashCommand[];
-  /** `pending`: still on its way within the reveal delay, so the menu stays shut. */
-  state: "pending" | "loading" | "ready" | "error";
-  error: string | null;
+  state: "loading" | "ready" | "error";
   retry: () => void;
 }
 
@@ -38,33 +35,21 @@ export function useCommands(agentId: string | null, wanted: boolean): Commands {
       return result.commands;
     },
   });
-  const [revealed, setRevealed] = useState(false);
-  const waiting = wanted && query.data === undefined && !query.isError;
-  useEffect(() => {
-    if (!waiting) {
-      setRevealed(false);
-      return undefined;
-    }
-    const timer = setTimeout(() => setRevealed(true), LOADING_REVEAL_MS);
-    return () => clearTimeout(timer);
-  }, [waiting]);
   // Reset rather than refetch: a refetch keeps the error status while it runs.
   const retry = useCallback(() => {
     void queryClient.resetQueries({ queryKey: commandsKey(agentId), exact: true });
   }, [queryClient, agentId]);
-  const failed = query.isError && query.data === undefined;
+  const pending = query.data === undefined;
   return {
     commands: query.data ?? NO_COMMANDS,
-    state: pickState(failed, waiting, revealed),
-    error: failed ? query.error.message : null,
+    state: stateOf(pending, query.isError),
     retry,
   };
 }
 
 const NO_COMMANDS: readonly SlashCommand[] = [];
 
-function pickState(failed: boolean, waiting: boolean, revealed: boolean): Commands["state"] {
-  if (failed) return "error";
-  if (!waiting) return "ready";
-  return revealed ? "loading" : "pending";
+function stateOf(pending: boolean, failed: boolean): Commands["state"] {
+  if (!pending) return "ready";
+  return failed ? "error" : "loading";
 }

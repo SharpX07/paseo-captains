@@ -9,15 +9,14 @@ import {
 import { useCommands } from "./use-commands";
 
 /** What the menu shows in place of rows. */
-export type MenuStatus =
-  | { kind: "loading" }
-  | { kind: "empty" }
-  | { kind: "error"; reason: string | null };
+export type MenuStatus = "loading" | "empty" | "error";
 
 export interface CommandMenu {
   open: boolean;
   /** The best match is last, against the composer, as in Paseo. */
   rows: readonly SlashCommand[];
+  /** Matches past the row limit, left out until the query narrows. */
+  hidden: number;
   selected: number;
   status: MenuStatus | null;
   pick: (command: SlashCommand) => void;
@@ -33,7 +32,8 @@ interface Input {
   onPicked: () => void;
 }
 
-const NO_ROWS: readonly SlashCommand[] = [];
+// A long list (a Claude agent has hundreds of skills) shows its best matches only.
+const MAX_ROWS = 50;
 
 // The `/` menu over the composer. Mirrors Paseo's useAgentAutocomplete and useAutocomplete
 // (packages/app/src/hooks/): it opens on a leading `/`, filters as the name is typed, Arrow keys
@@ -47,16 +47,21 @@ export function useCommandMenu({ agentId, text, setText, onPicked }: Input): Com
   const cursor = reported.length === text.length ? reported.at : text.length;
   const active = useMemo(() => activeSlash(text, cursor), [text, cursor]);
   const query = active?.query ?? "";
-  const { commands, state, error, retry } = useCommands(agentId, active !== null);
+  const { commands, state, retry } = useCommands(agentId, active !== null);
 
   const ranked = useMemo(() => rankCommands(commands, query), [commands, query]);
-  const rows = useMemo(() => (ranked.length > 0 ? ranked.toReversed() : NO_ROWS), [ranked]);
+  const count = Math.min(ranked.length, MAX_ROWS);
+  // Best match last. Built by index: Hermes has no `toReversed`.
+  const rows = useMemo(
+    () => Array.from({ length: count }, (_, row) => ranked[count - 1 - row]),
+    [ranked, count],
+  );
   const [choice, setChoice] = useState<{ index: number; query: string } | null>(null);
   useEffect(() => setChoice(null), [query]);
   const chosen = choice && choice.query === query && choice.index < rows.length ? choice.index : -1;
   const selected = chosen >= 0 ? chosen : rows.length - 1;
 
-  const status = statusOf(state, error, commands.length, rows.length);
+  const status = statusOf(state, commands.length, rows.length);
   const open = active !== null && agentId !== null && (rows.length > 0 || status !== null);
 
   const pick = useCallback(
@@ -98,17 +103,26 @@ export function useCommandMenu({ agentId, text, setText, onPicked }: Input): Com
     (start: number) => setReported({ at: start, length: length.current }),
     [],
   );
-  return { open, rows, selected, status, pick, retry, onKey, onSelectionChange };
+  return {
+    open,
+    rows,
+    hidden: ranked.length - count,
+    selected,
+    status,
+    pick,
+    retry,
+    onKey,
+    onSelectionChange,
+  };
 }
 
 function statusOf(
-  state: "pending" | "loading" | "ready" | "error",
-  error: string | null,
+  state: "loading" | "ready" | "error",
   total: number,
   shown: number,
 ): MenuStatus | null {
-  if (state === "error") return { kind: "error", reason: error };
-  if (state === "loading") return { kind: "loading" };
-  if (state === "ready" && total > 0 && shown === 0) return { kind: "empty" };
+  if (state === "error") return "error";
+  if (state === "loading") return "loading";
+  if (state === "ready" && total > 0 && shown === 0) return "empty";
   return null;
 }

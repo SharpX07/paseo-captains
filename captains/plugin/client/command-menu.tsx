@@ -1,5 +1,5 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
   Pressable,
@@ -27,17 +27,7 @@ const STATUS_TEXT = {
   error: "No se pudieron cargar los comandos",
 } as const;
 
-const sheets = new WeakMap<Colors, ReturnType<typeof buildStyles>>();
 type Styles = ReturnType<typeof buildStyles>;
-
-function stylesOf(colors: Colors) {
-  let sheet = sheets.get(colors);
-  if (!sheet) {
-    sheet = buildStyles(colors);
-    sheets.set(colors, sheet);
-  }
-  return sheet;
-}
 
 function buildStyles(c: Colors) {
   return StyleSheet.create({
@@ -60,13 +50,13 @@ function buildStyles(c: Colors) {
       paddingHorizontal: 12,
     },
     rowActive: { backgroundColor: c.surface2 },
-    icon: { width: 16, alignItems: "center" },
     name: { color: c.foreground, fontSize: 14, flexShrink: 0, maxWidth: "60%" },
     hint: { color: c.foregroundMuted, fontSize: 12, fontFamily: "monospace", maxWidth: "30%" },
     description: { color: c.foregroundMuted, fontSize: 13, flex: 1, minWidth: 0 },
     tag: { color: c.foregroundMuted, fontSize: 11 },
     status: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, padding: 12 },
     statusText: { color: c.foregroundMuted, fontSize: 13, flexShrink: 1, flex: 1 },
+    more: { color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 12, paddingTop: 8 },
     retry: { color: c.accent, fontSize: 13 },
   });
 }
@@ -90,21 +80,8 @@ const CommandRow = memo(function CommandRow({ styles, colors, command, active, o
   );
   const isSkill = command.kind === "skill";
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
-        command.description ? `${command.name}, ${command.description}` : command.name
-      }
-      onPress={press}
-      style={style}
-    >
-      <View style={styles.icon}>
-        <Icon
-          name={isSkill ? "Sparkles" : "SquareSlash"}
-          size={14}
-          color={colors.foregroundMuted}
-        />
-      </View>
+    <Pressable accessibilityRole="button" onPress={press} style={style}>
+      <Icon name={isSkill ? "Sparkles" : "SquareSlash"} size={14} color={colors.foregroundMuted} />
       <Text style={styles.name} numberOfLines={1}>
         {`/${command.name}`}
       </Text>
@@ -130,13 +107,12 @@ function StatusRow({
   status: MenuStatus;
   onRetry: () => void;
 }) {
-  const failed = status.kind === "error";
   return (
     <View style={styles.status}>
       <Text style={styles.statusText} numberOfLines={2}>
-        {STATUS_TEXT[status.kind]}
+        {STATUS_TEXT[status]}
       </Text>
-      {failed ? (
+      {status === "error" ? (
         <Pressable accessibilityRole="button" onPress={onRetry}>
           <Text style={styles.retry}>Reintentar</Text>
         </Pressable>
@@ -192,11 +168,14 @@ function RowList({
 }
 
 export function CommandMenu({ colors, menu }: { colors: Colors; menu: Menu }) {
-  const styles = stylesOf(colors);
-  const { open, rows, selected, status } = menu;
+  const styles = useMemo(() => buildStyles(colors), [colors]);
+  const { open, rows, hidden, selected, status } = menu;
   if (!open) return null;
   return (
     <View style={styles.box}>
+      {hidden > 0 ? (
+        <Text style={styles.more}>{`y ${hidden} más, sigue escribiendo para filtrar`}</Text>
+      ) : null}
       {status && rows.length === 0 ? (
         <StatusRow styles={styles} status={status} onRetry={menu.retry} />
       ) : (
