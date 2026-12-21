@@ -1,7 +1,10 @@
 import { usePaseo } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buildChat, type ChatEntry, type PendingMessage, settlePending } from "./chat-model";
+import type { ChatPermission, PermissionResponse } from "./permission-types";
 import type { SendBehavior } from "./send-behavior";
+
+export type { ChatPermission } from "./permission-types";
 
 const TAIL = 200;
 const NO_PERMISSIONS: ChatPermission[] = [];
@@ -11,13 +14,6 @@ const REFETCH_DELAY_MS = 200;
 export interface SentImage {
   data: string;
   mimeType: string;
-}
-
-export interface ChatPermission {
-  id: string;
-  name: string;
-  title?: string;
-  description?: string;
 }
 
 interface Page {
@@ -61,12 +57,7 @@ export function useChat(agentId: string | null) {
         if (!alive) return;
         const entries = result.entries as unknown as ChatEntry[];
         const status = result.agent?.status ?? ref.status;
-        const permissions = (result.agent?.pendingPermissions ?? []).map((request) => ({
-          id: request.id,
-          name: request.name,
-          title: request.title,
-          description: request.description,
-        }));
+        const permissions = result.agent?.pendingPermissions ?? NO_PERMISSIONS;
         setPage({
           entries,
           running: status === "running" || status === "initializing",
@@ -128,12 +119,9 @@ export function useChat(agentId: string | null) {
   );
 
   const respond = useCallback(
-    async (requestId: string, allow: boolean) => {
+    async (requestId: string, response: PermissionResponse) => {
       if (!agentId) return;
-      await paseo.agents.ref(agentId).respondToPermission({
-        requestId,
-        response: allow ? { behavior: "allow" } : { behavior: "deny" },
-      });
+      await paseo.agents.ref(agentId).respondToPermission({ requestId, response });
       setPage(
         (current) =>
           current && {
